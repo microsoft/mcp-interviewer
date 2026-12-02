@@ -10,6 +10,12 @@ from .callbacks import (
 )
 from .connection import mcp_client
 from .inspection import inspect_server
+from .resource_fetching import (
+    expand_uri_template,
+    extract_template_variables,
+    fetch_resource_templates,
+    fetch_resources,
+)
 from .test_execution import (
     execute_functional_test,
     execute_functional_test_step,
@@ -24,7 +30,11 @@ __all__ = [
     "elicitation_callback",
     "execute_functional_test",
     "execute_functional_test_step",
+    "expand_uri_template",
+    "extract_template_variables",
     "fetch_call_tool_resources",
+    "fetch_resource_templates",
+    "fetch_resources",
     "generate_functional_test",
     "inspect_server",
     "list_roots_callback",

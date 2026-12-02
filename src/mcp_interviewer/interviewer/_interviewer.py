@@ -16,6 +16,8 @@ from mcp.types import (
 
 from ..models import (
     Client,
+    FetchedResource,
+    FetchedResourceTemplate,
     FunctionalTest,
     FunctionalTestOutput,
     FunctionalTestScoreCard,
@@ -36,6 +38,12 @@ from .callbacks import (
 )
 from .connection import mcp_client
 from .inspection import inspect_server
+from .resource_fetching import (
+    fetch_resource_templates as _fetch_resource_templates,
+)
+from .resource_fetching import (
+    fetch_resources as _fetch_resources,
+)
 from .test_execution import execute_functional_test, execute_functional_test_step
 from .test_generation import generate_functional_test
 from .test_judging import (
@@ -239,6 +247,24 @@ class MCPInterviewer:
         """
         return await inspect_server(server, session)
 
+    async def fetch_resources(
+        self, session: ClientSession, server: Server
+    ) -> list[FetchedResource]:
+        """Fetch all static resources advertised by the server."""
+        return await _fetch_resources(session, server.resources)
+
+    async def fetch_resource_templates(
+        self, session: ClientSession, server: Server
+    ) -> list[FetchedResourceTemplate]:
+        """Generate kwargs for and fetch all resource templates advertised by the server."""
+        if self._client is None or self._model is None:
+            raise ValueError(
+                "Client and model are required for resource template fetching"
+            )
+        return await _fetch_resource_templates(
+            self._client, self._model, session, server
+        )
+
     async def sampling_callback(
         self,
         context: RequestContext["ClientSession", Any],
@@ -397,24 +423,49 @@ class MCPInterviewer:
                         tool_scorecards = []
 
                     # Phase 3: Functional Testing
+                    fetched_resources: list[FetchedResource] = []
+                    fetched_resource_templates: list[FetchedResourceTemplate] = []
                     if self._should_run_functional_test:
                         logger.info("=" * 60)
                         logger.info("PHASE 3: Functional Testing")
                         logger.info("=" * 60)
 
-                        functional_test = await self.generate_functional_test(server)
+                        if server.tools:
+                            functional_test = await self.generate_functional_test(
+                                server
+                            )
 
-                        (
-                            functional_test_output,
-                            functional_test_step_outputs,
-                        ) = await self.execute_functional_test(session, functional_test)
+                            (
+                                functional_test_output,
+                                functional_test_step_outputs,
+                            ) = await self.execute_functional_test(
+                                session, functional_test
+                            )
 
-                        # Judge functional test
-                        functional_test_scorecard = await self.judge_functional_test(
-                            functional_test,
-                            functional_test_output,
-                            functional_test_step_outputs,
-                        )
+                            # Judge functional test
+                            functional_test_scorecard = (
+                                await self.judge_functional_test(
+                                    functional_test,
+                                    functional_test_output,
+                                    functional_test_step_outputs,
+                                )
+                            )
+                        else:
+                            functional_test_scorecard = None
+
+                        if server.resources:
+                            logger.info(f"Fetching {len(server.resources)} resources")
+                            fetched_resources = await self.fetch_resources(
+                                session, server
+                            )
+
+                        if server.resource_templates:
+                            logger.info(
+                                f"Fetching {len(server.resource_templates)} resource templates"
+                            )
+                            fetched_resource_templates = (
+                                await self.fetch_resource_templates(session, server)
+                            )
                     else:
                         logger.info("=" * 60)
                         logger.info("PHASE 3: Functional Testing - SKIPPED")
@@ -428,6 +479,8 @@ class MCPInterviewer:
                         model=self._model or "N/A",
                         tool_scorecards=tool_scorecards,
                         functional_test_scorecard=functional_test_scorecard,
+                        fetched_resources=fetched_resources,
+                        fetched_resource_templates=fetched_resource_templates,
                     )
 
                     logger.info("=" * 60)
