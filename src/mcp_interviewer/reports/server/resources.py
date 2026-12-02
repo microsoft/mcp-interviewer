@@ -4,6 +4,7 @@ import json
 
 from ...models import ServerScoreCard
 from ..base import BaseReport
+from ..utils import format_resource_contents
 
 
 class ResourcesReport(BaseReport):
@@ -32,6 +33,10 @@ class ResourcesReport(BaseReport):
             self.add_blank_line()
             self.end_collapsible()
             return
+
+        fetched_by_uri = {
+            fetched.uri: fetched for fetched in self._scorecard.fetched_resources
+        }
 
         for resource in self._scorecard.resources:
             # Add anchor for linking (outside collapsible)
@@ -63,6 +68,21 @@ class ResourcesReport(BaseReport):
                 self.add_text("**Annotations:**")
                 self.add_code_block(json.dumps(resource.annotations, indent=2), "json")
                 self.add_blank_line()
+
+            # Fetched content if available
+            fetched = fetched_by_uri.get(str(resource.uri))
+            if fetched is not None:
+                if fetched.result is not None:
+                    self.add_text("**Fetched Content:** ✅")
+                    self.add_blank_line()
+                    for block in format_resource_contents(fetched.result):
+                        self.add_code_block(block)
+                        self.add_blank_line()
+                elif fetched.exception is not None:
+                    self.add_text("**Fetch Error:** ❌")
+                    self.add_blank_line()
+                    self.add_code_block(fetched.exception)
+                    self.add_blank_line()
 
             # End collapsible for resource details
             if self._options.use_collapsible:

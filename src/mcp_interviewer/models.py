@@ -91,6 +91,27 @@ class FetchedResource(BaseModel):
     exception: str | None = None
 
 
+class ResourceTemplateArguments(BaseModel):
+    uri_template: str
+    """The uriTemplate string of the resource template"""
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    """Realistic argument values for each variable in the URI template"""
+
+
+class ResourceTemplateArgumentsPlan(BaseModel):
+    templates: list[ResourceTemplateArguments]
+    """Generated arguments for each resource template"""
+
+
+class FetchedResourceTemplate(BaseModel):
+    name: str
+    uri_template: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    uri: str
+    result: ReadResourceResult | None = None
+    exception: str | None = None
+
+
 class FunctionalTestStepOutput(BaseModel):
     tool_output: CallToolResult | None
     exception: str | None
@@ -215,3 +236,7 @@ class ServerScoreCard(Server):
     model: str
     tool_scorecards: list[ToolScoreCard]
     functional_test_scorecard: FunctionalTestScoreCard | None
+    fetched_resources: list[FetchedResource] = Field(default_factory=list)
+    fetched_resource_templates: list[FetchedResourceTemplate] = Field(
+        default_factory=list
+    )
