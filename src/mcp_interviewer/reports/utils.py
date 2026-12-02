@@ -2,10 +2,27 @@
 
 from typing import Any
 
-from mcp.types import ReadResourceResult, TextResourceContents
+from mcp.types import (
+    AudioContent,
+    ContentBlock,
+    EmbeddedResource,
+    GetPromptResult,
+    ImageContent,
+    ReadResourceResult,
+    ResourceLink,
+    TextContent,
+    TextResourceContents,
+)
 from pydantic import BaseModel
 
 from ..models import PassFailScoreCard, ServerScoreCard
+
+
+def _truncate_text(text: str, max_chars: int) -> str:
+    if len(text) > max_chars:
+        truncated_chars = len(text) - max_chars
+        return text[:max_chars] + f"\n... ({truncated_chars} chars truncated)"
+    return text
 
 
 def format_resource_contents(
@@ -23,12 +40,50 @@ def format_resource_contents(
         else:
             text += f"\n\tBlob size: {len(item.blob)} bytes (base64)"
 
-        if len(text) > max_chars:
-            truncated_chars = len(text) - max_chars
-            text = text[:max_chars] + f"\n... ({truncated_chars} chars truncated)"
-
-        blocks.append(text)
+        blocks.append(_truncate_text(text, max_chars))
     return blocks
+
+
+def format_content_block(content: ContentBlock, max_chars: int = 500) -> str:
+    """Format a single MCP ContentBlock into a truncated display string."""
+    if isinstance(content, TextContent):
+        text = content.text
+    elif isinstance(content, ImageContent):
+        text = (
+            f"[Image: {content.mimeType}]\n\tSize: {len(content.data)} bytes (base64)"
+        )
+    elif isinstance(content, AudioContent):
+        text = (
+            f"[Audio: {content.mimeType}]\n\tSize: {len(content.data)} bytes (base64)"
+        )
+    elif isinstance(content, ResourceLink):
+        text = f"[Resource Link: {content.uri}]"
+        if content.mimeType:
+            text += f"\n\tMIME type: {content.mimeType}"
+        if content.description:
+            text += f"\n\tDescription: {content.description}"
+    elif isinstance(content, EmbeddedResource):
+        resource = content.resource
+        text = f"[Embedded Resource: {resource.uri}]"
+        if resource.mimeType:
+            text += f"\n\tMIME type: {resource.mimeType}"
+        if isinstance(resource, TextResourceContents):
+            text += "\n\n" + resource.text
+        else:
+            text += f"\n\tBlob size: {len(resource.blob)} bytes (base64)"
+    else:
+        text = str(content)
+    return _truncate_text(text, max_chars)
+
+
+def format_prompt_messages(
+    result: GetPromptResult, max_chars: int = 500
+) -> list[tuple[str, str]]:
+    """Format GetPromptResult messages into (role, content_block) pairs."""
+    return [
+        (message.role, format_content_block(message.content, max_chars=max_chars))
+        for message in result.messages
+    ]
 
 
 def format_score(score: str) -> str:

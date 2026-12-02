@@ -16,6 +16,7 @@ from mcp.types import (
 
 from ..models import (
     Client,
+    FetchedPrompt,
     FetchedResource,
     FetchedResourceTemplate,
     FunctionalTest,
@@ -38,6 +39,7 @@ from .callbacks import (
 )
 from .connection import mcp_client
 from .inspection import inspect_server
+from .prompt_fetching import fetch_prompts as _fetch_prompts
 from .resource_fetching import (
     fetch_resource_templates as _fetch_resource_templates,
 )
@@ -265,6 +267,12 @@ class MCPInterviewer:
             self._client, self._model, session, server
         )
 
+    async def fetch_prompts(
+        self, session: ClientSession, server: Server
+    ) -> list[FetchedPrompt]:
+        """Generate kwargs for parameterized prompts and fetch all prompts advertised by the server."""
+        return await _fetch_prompts(self._client, self._model, session, server)
+
     async def sampling_callback(
         self,
         context: RequestContext["ClientSession", Any],
@@ -425,6 +433,7 @@ class MCPInterviewer:
                     # Phase 3: Functional Testing
                     fetched_resources: list[FetchedResource] = []
                     fetched_resource_templates: list[FetchedResourceTemplate] = []
+                    fetched_prompts: list[FetchedPrompt] = []
                     if self._should_run_functional_test:
                         logger.info("=" * 60)
                         logger.info("PHASE 3: Functional Testing")
@@ -466,6 +475,10 @@ class MCPInterviewer:
                             fetched_resource_templates = (
                                 await self.fetch_resource_templates(session, server)
                             )
+
+                        if server.prompts:
+                            logger.info(f"Fetching {len(server.prompts)} prompts")
+                            fetched_prompts = await self.fetch_prompts(session, server)
                     else:
                         logger.info("=" * 60)
                         logger.info("PHASE 3: Functional Testing - SKIPPED")
@@ -481,6 +494,7 @@ class MCPInterviewer:
                         functional_test_scorecard=functional_test_scorecard,
                         fetched_resources=fetched_resources,
                         fetched_resource_templates=fetched_resource_templates,
+                        fetched_prompts=fetched_prompts,
                     )
 
                     logger.info("=" * 60)
