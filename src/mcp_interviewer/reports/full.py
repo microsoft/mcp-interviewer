@@ -10,6 +10,7 @@ from .interviewer import (
     ConstraintViolationsReport,
     EmojiLegendReport,
     InterviewerInfoReport,
+    ModelCompatibilityReport,
 )
 from .server import (
     CapabilitiesReport,
@@ -63,6 +64,7 @@ class FullReport(BaseReport):
                 self._scorecard, self._violations, self._selected_constraints
             )
         )
+        self.add_report(ModelCompatibilityReport(self._scorecard))
 
         if self._options.score_tools:
             self.add_report(ToolScorecardsReport(scorecard=self._scorecard))

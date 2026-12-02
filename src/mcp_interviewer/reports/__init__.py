@@ -6,6 +6,7 @@ from .functional_test import FunctionalTestReport
 from .interviewer import (
     ConstraintViolationsReport,
     InterviewerInfoReport,
+    ModelCompatibilityReport,
 )
 from .server import (
     CapabilitiesReport,
@@ -27,6 +28,7 @@ REPORT_CLASSES = [
     ToolCallStatisticsReport,
     FunctionalTestReport,
     ConstraintViolationsReport,
+    ModelCompatibilityReport,
     ToolsReport,
     ResourcesReport,
     ResourceTemplatesReport,

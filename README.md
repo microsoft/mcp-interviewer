@@ -82,6 +82,7 @@ Use `--reports [CODE ...]` to customize output.
 | `TCS` | Tool Call Statistics (performance metrics) |
 | `FT` | Functional Tests (tool execution results) |
 | `CV` | Constraint Violations |
+| `MC` | Model Compatibility (provider limits & recommendations) |
 | `T` | Tools |
 | `R` | Resources |
 | `RT` | Resource Templates |

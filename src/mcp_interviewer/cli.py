@@ -64,7 +64,7 @@ def cli():
     parser.add_argument(
         "--reports",
         nargs="+",
-        help="Specify which reports to include (in order). Can use full names (e.g., interviewer-info, server-info) or shorthand codes (e.g., II, SI, CAP, TS, TCS, FT, CV, T, R, RT, P)",
+        help="Specify which reports to include (in order). Can use full names (e.g., interviewer-info, server-info, model-compatibility) or shorthand codes (e.g., II, SI, CAP, TS, TCS, FT, CV, MC, T, R, RT, P)",
     )
     parser.add_argument(
         "--no-collapse",
