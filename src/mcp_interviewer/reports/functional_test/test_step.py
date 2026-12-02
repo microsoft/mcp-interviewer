@@ -8,7 +8,7 @@ from tiktoken import encoding_for_model
 
 from ...models import FunctionalTestStepScoreCard, ServerScoreCard
 from ..base import BaseReport
-from ..utils import count_scores, format_score
+from ..utils import count_scores, format_resource_contents, format_score
 
 
 class TestStepReport(BaseReport):
@@ -157,6 +157,25 @@ class TestStepReport(BaseReport):
             )
             self.add_blank_line()
             self._add_tool_output(self.step.tool_output)
+
+        # Fetched linked resources from CallToolResult
+        if self.step.fetched_resources:
+            self.add_text(
+                f"**Fetched Resources ({len(self.step.fetched_resources)}):**"
+            )
+            self.add_blank_line()
+            for fetched in self.step.fetched_resources:
+                if fetched.result is not None:
+                    self.add_text(f"✅ `{fetched.uri}`")
+                    self.add_blank_line()
+                    for block in format_resource_contents(fetched.result):
+                        self.add_code_block(block)
+                        self.add_blank_line()
+                elif fetched.exception is not None:
+                    self.add_text(f"❌ `{fetched.uri}`")
+                    self.add_blank_line()
+                    self.add_code_block(fetched.exception)
+                    self.add_blank_line()
 
         # Exception if any
         if self.step.exception:

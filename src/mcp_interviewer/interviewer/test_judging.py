@@ -65,6 +65,7 @@ async def judge_functional_test_step(
             # Include the output data
             tool_output=output.tool_output,
             exception=output.exception,
+            fetched_resources=output.fetched_resources,
             sampling_requests=output.sampling_requests,
             elicitation_requests=output.elicitation_requests,
             list_roots_requests=output.list_roots_requests,
