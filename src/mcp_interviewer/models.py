@@ -3,6 +3,7 @@ from typing import Annotated, Any, Generic, Literal, TypeVar
 from mcp.client.stdio import StdioServerParameters as McpStdioServerParameters
 from mcp.types import (
     CallToolResult,
+    GetPromptResult,
     InitializeResult,
     Prompt,
     ReadResourceResult,
@@ -109,6 +110,25 @@ class FetchedResourceTemplate(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     uri: str
     result: ReadResourceResult | None = None
+    exception: str | None = None
+
+
+class PromptArgumentsCall(BaseModel):
+    prompt_name: str
+    """The name of the prompt"""
+    arguments: dict[str, str] = Field(default_factory=dict)
+    """Realistic string argument values for the prompt's parameters"""
+
+
+class PromptArgumentsPlan(BaseModel):
+    prompts: list[PromptArgumentsCall]
+    """Generated arguments for each parameterized prompt"""
+
+
+class FetchedPrompt(BaseModel):
+    name: str
+    arguments: dict[str, str] = Field(default_factory=dict)
+    result: GetPromptResult | None = None
     exception: str | None = None
 
 
@@ -240,3 +260,4 @@ class ServerScoreCard(Server):
     fetched_resource_templates: list[FetchedResourceTemplate] = Field(
         default_factory=list
     )
+    fetched_prompts: list[FetchedPrompt] = Field(default_factory=list)

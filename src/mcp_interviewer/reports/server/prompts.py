@@ -1,7 +1,10 @@
 """Prompts report generation."""
 
+import json
+
 from ...models import ServerScoreCard
 from ..base import BaseReport
+from ..utils import format_prompt_messages
 
 
 class PromptsReport(BaseReport):
@@ -31,6 +34,10 @@ class PromptsReport(BaseReport):
             self.end_collapsible()
             return
 
+        fetched_by_name = {
+            fetched.name: fetched for fetched in self._scorecard.fetched_prompts
+        }
+
         for prompt in self._scorecard.prompts:
             # Add anchor for linking (outside collapsible)
             self.add_text(f'<a id="prompt-{prompt.name}"></a>')
@@ -59,6 +66,36 @@ class PromptsReport(BaseReport):
                     else:
                         self.add_text("  - Required: ❌")
                 self.add_blank_line()
+
+            # Fetched prompt content if available
+            fetched = fetched_by_name.get(prompt.name)
+            if fetched is not None:
+                if fetched.arguments:
+                    self.add_text("**Generated Arguments (🤖):**")
+                    self.add_code_block(json.dumps(fetched.arguments, indent=2), "json")
+                    self.add_blank_line()
+                if fetched.result is not None:
+                    self.add_text("**Fetched Prompt:** ✅")
+                    self.add_blank_line()
+                    if (
+                        fetched.result.description
+                        and fetched.result.description != prompt.description
+                    ):
+                        self.add_text(
+                            f"**Returned Description:** {fetched.result.description}"
+                        )
+                        self.add_blank_line()
+                    for idx, (role, content_block) in enumerate(
+                        format_prompt_messages(fetched.result), 1
+                    ):
+                        self.add_text(f"**Message {idx} (`{role}`):**")
+                        self.add_code_block(content_block)
+                        self.add_blank_line()
+                elif fetched.exception is not None:
+                    self.add_text("**Fetch Error:** ❌")
+                    self.add_blank_line()
+                    self.add_code_block(fetched.exception)
+                    self.add_blank_line()
 
             # End collapsible for prompt details
             if self._options.use_collapsible:

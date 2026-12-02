@@ -10,6 +10,7 @@ from .callbacks import (
 )
 from .connection import mcp_client
 from .inspection import inspect_server
+from .prompt_fetching import fetch_prompts
 from .resource_fetching import (
     expand_uri_template,
     extract_template_variables,
@@ -33,6 +34,7 @@ __all__ = [
     "expand_uri_template",
     "extract_template_variables",
     "fetch_call_tool_resources",
+    "fetch_prompts",
     "fetch_resource_templates",
     "fetch_resources",
     "generate_functional_test",
