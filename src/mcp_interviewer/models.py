@@ -5,6 +5,7 @@ from mcp.types import (
     CallToolResult,
     InitializeResult,
     Prompt,
+    ReadResourceResult,
     Resource,
     ResourceTemplate,
     Tool,
@@ -84,9 +85,16 @@ class FunctionalTestStep(BaseModel):
     """Realistic arguments to call the tool with"""
 
 
+class FetchedResource(BaseModel):
+    uri: str
+    result: ReadResourceResult | None = None
+    exception: str | None = None
+
+
 class FunctionalTestStepOutput(BaseModel):
     tool_output: CallToolResult | None
     exception: str | None
+    fetched_resources: list[FetchedResource] = Field(default_factory=list)
     sampling_requests: int = 0
     elicitation_requests: int = 0
     list_roots_requests: int = 0

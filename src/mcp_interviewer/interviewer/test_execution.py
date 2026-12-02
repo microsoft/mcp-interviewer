@@ -3,8 +3,10 @@
 import logging
 
 from mcp import ClientSession
+from mcp.types import CallToolResult, ResourceLink
 
 from ..models import (
+    FetchedResource,
     FunctionalTest,
     FunctionalTestOutput,
     FunctionalTestStep,
@@ -12,6 +14,36 @@ from ..models import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+async def fetch_call_tool_resources(
+    session: ClientSession,
+    result: CallToolResult,
+) -> list[FetchedResource]:
+    """Fetch resources linked via ResourceLink blocks in a CallToolResult."""
+    fetched: list[FetchedResource] = []
+    seen_uris: set[str] = set()
+
+    for content in result.content:
+        if not isinstance(content, ResourceLink):
+            continue
+
+        uri_str = str(content.uri)
+        if uri_str in seen_uris:
+            continue
+        seen_uris.add(uri_str)
+
+        try:
+            logger.debug(f"Fetching resource link '{uri_str}' from CallToolResult")
+            read_result = await session.read_resource(content.uri)
+            fetched.append(FetchedResource(uri=uri_str, result=read_result))
+        except Exception as e:
+            logger.warning(
+                f"Failed to fetch resource link '{uri_str}': {e}", exc_info=True
+            )
+            fetched.append(FetchedResource(uri=uri_str, exception=str(e)))
+
+    return fetched
 
 
 async def execute_functional_test_step(
@@ -37,6 +69,7 @@ async def execute_functional_test_step(
     start_list_roots_requests = request_counters["list_roots"]
     start_logging_requests = request_counters["logging"]
     exception = None
+    fetched_resources: list[FetchedResource] = []
     try:
         logger.debug(f"Calling tool '{step.tool_name}'")
         result = await session.call_tool(step.tool_name, step.tool_arguments)
@@ -47,10 +80,14 @@ async def execute_functional_test_step(
         result = None
         exception = str(e)
 
+    if result is not None:
+        fetched_resources = await fetch_call_tool_resources(session, result)
+
     logger.debug(f"Tool output: {result}")
     return FunctionalTestStepOutput(
         tool_output=result,
         exception=exception,
+        fetched_resources=fetched_resources,
         sampling_requests=request_counters["sampling"] - start_sampling_requests,
         elicitation_requests=request_counters["elicitation"]
         - start_elicitation_requests,

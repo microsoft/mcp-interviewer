@@ -2,9 +2,33 @@
 
 from typing import Any
 
+from mcp.types import ReadResourceResult, TextResourceContents
 from pydantic import BaseModel
 
 from ..models import PassFailScoreCard, ServerScoreCard
+
+
+def format_resource_contents(
+    result: ReadResourceResult, max_chars: int = 500
+) -> list[str]:
+    """Format ReadResourceResult contents into truncated display blocks."""
+    blocks: list[str] = []
+    for item in result.contents:
+        text = f"[Resource: {item.uri}]"
+        if item.mimeType:
+            text += f"\n\tMIME type: {item.mimeType}"
+
+        if isinstance(item, TextResourceContents):
+            text += "\n\n" + item.text
+        else:
+            text += f"\n\tBlob size: {len(item.blob)} bytes (base64)"
+
+        if len(text) > max_chars:
+            truncated_chars = len(text) - max_chars
+            text = text[:max_chars] + f"\n... ({truncated_chars} chars truncated)"
+
+        blocks.append(text)
+    return blocks
 
 
 def format_score(score: str) -> str:
