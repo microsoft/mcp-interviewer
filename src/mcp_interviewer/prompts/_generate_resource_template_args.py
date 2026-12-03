@@ -21,12 +21,12 @@ async def generate_resource_template_arguments(
         for i, template in enumerate(templates, 1)
     )
 
-    server_instructions = server.initialize_result.instructions or "None"
+    server_instructions = server.instructions or "None"
 
     prompt = f"""
 You are generating realistic URI template variable arguments to test resource templates on an MCP (Model Context Protocol) server.
 
-Server Name: {server.initialize_result.serverInfo.name if server.initialize_result.serverInfo else "Unknown"}
+Server Name: {server.server_info.name if server.server_info else "Unknown"}
 Server Instructions: {server_instructions}
 
 Resource Templates ({len(templates)} total):

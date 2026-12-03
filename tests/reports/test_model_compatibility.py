@@ -20,7 +20,7 @@ def _make_tool(
     return Tool(
         name=name,
         description=description,
-        inputSchema=input_schema
+        input_schema=input_schema
         if input_schema is not None
         else {
             "type": "object",
@@ -34,9 +34,9 @@ def _make_scorecard(tools: list[Tool]) -> ServerScoreCard:
     return ServerScoreCard(
         parameters=StdioServerParameters(command="echo", args=[]),
         initialize_result=InitializeResult(
-            protocolVersion="2025-06-18",
+            protocol_version="2025-06-18",
             capabilities=ServerCapabilities(),
-            serverInfo=Implementation(name="compat-test", version="1.0.0"),
+            server_info=Implementation(name="compat-test", version="1.0.0"),
         ),
         tools=tools,
         resources=[],

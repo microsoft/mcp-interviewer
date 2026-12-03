@@ -4,15 +4,17 @@ from mcp.client.stdio import StdioServerParameters as McpStdioServerParameters
 from mcp.types import (
     CallToolResult,
     GetPromptResult,
+    Implementation,
     InitializeResult,
     Prompt,
     ReadResourceResult,
     Resource,
     ResourceTemplate,
+    ServerCapabilities,
     Tool,
 )
 from openai import AsyncOpenAI, OpenAI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Client = OpenAI | AsyncOpenAI
 
@@ -222,6 +224,9 @@ class SseServerParameters(BaseModel):
     headers: dict[str, Any] | None = None
     timeout: float = 5
     sse_read_timeout: float = 60 * 5
+    oauth: bool = False
+    oauth_scope: str | None = None
+    oauth_callback_port: int = 0
 
 
 class StreamableHttpServerParameters(BaseModel):
@@ -231,6 +236,9 @@ class StreamableHttpServerParameters(BaseModel):
     headers: dict[str, Any] | None = None
     timeout: float = 5
     sse_read_timeout: float = 60 * 5
+    oauth: bool = False
+    oauth_scope: str | None = None
+    oauth_callback_port: int = 0
 
 
 class StdioServerParameters(McpStdioServerParameters):
@@ -245,11 +253,49 @@ ServerParameters = Annotated[
 
 class Server(BaseModel):
     parameters: ServerParameters
-    initialize_result: InitializeResult
+    protocol_version: str
+    capabilities: ServerCapabilities
+    server_info: Implementation | None = None
+    instructions: str | None = None
+    initialize_result: InitializeResult | None = None
     tools: list[Tool]
     resources: list[Resource]
     resource_templates: list[ResourceTemplate]
     prompts: list[Prompt]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _populate_from_initialize_result(cls, data: Any) -> Any:
+        """Backfill top-level metadata from initialize_result for legacy payloads."""
+        if not isinstance(data, dict):
+            return data
+        init_res = data.get("initialize_result")
+        if init_res is None:
+            return data
+
+        if isinstance(init_res, InitializeResult):
+            pv = init_res.protocol_version
+            caps = init_res.capabilities
+            sinfo = init_res.server_info
+            instr = init_res.instructions
+        elif isinstance(init_res, dict):
+            pv = init_res.get("protocol_version") or init_res.get("protocolVersion")
+            caps = init_res.get("capabilities")
+            sinfo = init_res.get("server_info") or init_res.get("serverInfo")
+            instr = init_res.get("instructions")
+        else:
+            return data
+
+        updated = dict(data)
+        if "protocol_version" not in updated and pv is not None:
+            updated["protocol_version"] = pv
+        if "capabilities" not in updated and caps is not None:
+            updated["capabilities"] = caps
+        if "server_info" not in updated and sinfo is not None:
+            updated["server_info"] = sinfo
+        if "instructions" not in updated and instr is not None:
+            updated["instructions"] = instr
+        return updated
 
 
 class ServerScoreCard(Server):

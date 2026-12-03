@@ -7,12 +7,14 @@ on:
     branches: ["**"]
     paths:
       - 'src/**'
+      - 'tests/**'
       - 'pyproject.toml'
       - 'uv.lock'
   pull_request:
     branches: [ "main" ]
     paths:
       - 'src/**'
+      - 'tests/**'
       - 'pyproject.toml'
       - 'uv.lock'
   workflow_dispatch:
@@ -20,15 +22,21 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install uv
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --group dev --all-extras
+        run: uv sync --group dev --all-extras --python ${{ matrix.python-version }}
 
       - name: Run poe check
-        run: uv run poe check
+        run: uv run --python ${{ matrix.python-version }} poe check

@@ -1,9 +1,8 @@
 import asyncio
 import logging
-from typing import Any
 
-from mcp import ClientSession
-from mcp.shared.context import RequestContext
+from mcp import Client as MCPClient
+from mcp.client.session import ClientRequestContext
 from mcp.types import (
     CreateMessageRequestParams,
     CreateMessageResult,
@@ -130,7 +129,7 @@ class MCPInterviewer:
         return await generate_functional_test(self._client, self._model, server)
 
     async def execute_functional_test_step(
-        self, session: ClientSession, step: FunctionalTestStep
+        self, session: MCPClient, step: FunctionalTestStep
     ) -> FunctionalTestStepOutput:
         """Execute a single step of a functional test.
 
@@ -138,7 +137,7 @@ class MCPInterviewer:
         for sampling, elicitation, list_roots, and logging operations.
 
         Args:
-            session: The MCP ClientSession to use for tool calls
+            session: The connected MCP Client to use for tool calls
             step: The FunctionalTestStep containing tool name and arguments
 
         Returns:
@@ -147,7 +146,7 @@ class MCPInterviewer:
         return await execute_functional_test_step(session, step, self._request_counters)
 
     async def execute_functional_test(
-        self, session: ClientSession, test: FunctionalTest
+        self, session: MCPClient, test: FunctionalTest
     ) -> tuple[FunctionalTestOutput, list[FunctionalTestStepOutput]]:
         """Execute all steps of a functional test.
 
@@ -155,7 +154,7 @@ class MCPInterviewer:
         the total number of requests made during the test execution.
 
         Args:
-            session: The MCP ClientSession to use for tool calls
+            session: The connected MCP Client to use for tool calls
             test: The FunctionalTest containing all test steps to execute
 
         Returns:
@@ -232,17 +231,17 @@ class MCPInterviewer:
         )
 
     async def inspect_server(
-        self, server: ServerParameters, session: ClientSession
+        self, server: ServerParameters, session: MCPClient
     ) -> Server:
         """Inspect an MCP server to discover its capabilities and features.
 
-        Initializes the server connection and retrieves all available tools,
+        Discovers the server's capabilities and retrieves all available tools,
         resources, resource templates, and prompts based on the server's
         advertised capabilities.
 
         Args:
-            server: ServerParameters for launching the server
-            session: The MCP ClientSession to use for inspection
+            server: ServerParameters for launching or connecting to the server
+            session: The connected MCP Client to use for inspection
 
         Returns:
             Server object containing all discovered features and capabilities
@@ -250,13 +249,13 @@ class MCPInterviewer:
         return await inspect_server(server, session)
 
     async def fetch_resources(
-        self, session: ClientSession, server: Server
+        self, session: MCPClient, server: Server
     ) -> list[FetchedResource]:
         """Fetch all static resources advertised by the server."""
         return await _fetch_resources(session, server.resources)
 
     async def fetch_resource_templates(
-        self, session: ClientSession, server: Server
+        self, session: MCPClient, server: Server
     ) -> list[FetchedResourceTemplate]:
         """Generate kwargs for and fetch all resource templates advertised by the server."""
         if self._client is None or self._model is None:
@@ -268,14 +267,14 @@ class MCPInterviewer:
         )
 
     async def fetch_prompts(
-        self, session: ClientSession, server: Server
+        self, session: MCPClient, server: Server
     ) -> list[FetchedPrompt]:
         """Generate kwargs for parameterized prompts and fetch all prompts advertised by the server."""
         return await _fetch_prompts(self._client, self._model, session, server)
 
     async def sampling_callback(
         self,
-        context: RequestContext["ClientSession", Any],
+        context: ClientRequestContext,
         params: CreateMessageRequestParams,
     ) -> CreateMessageResult:
         """Callback for handling sampling requests from the server.
@@ -293,7 +292,7 @@ class MCPInterviewer:
 
     async def elicitation_callback(
         self,
-        context: RequestContext["ClientSession", Any],
+        context: ClientRequestContext,
         params: ElicitRequestParams,
     ) -> ElicitResult:
         """Callback for handling elicitation requests from the server.
@@ -311,7 +310,7 @@ class MCPInterviewer:
 
     async def list_roots_callback(
         self,
-        context: RequestContext["ClientSession", Any],
+        context: ClientRequestContext,
     ) -> ListRootsResult:
         """Callback for handling list roots requests from the server.
 
@@ -389,120 +388,117 @@ class MCPInterviewer:
         logger.info("=" * 60)
 
         try:
-            async with mcp_client(params) as (read, write):
-                async with ClientSession(
-                    read,
-                    write,
-                    sampling_callback=self.sampling_callback,
-                    elicitation_callback=self.elicitation_callback,
-                    list_roots_callback=self.list_roots_callback,
-                    logging_callback=self.logging_callback,
-                ) as session:
-                    # Phase 1: Server Inspection
-                    logger.info("=" * 60)
-                    logger.info("PHASE 1: Server Inspection")
-                    logger.info("=" * 60)
-                    server = await self.inspect_server(params, session)
-
-                    # Phase 2: Tool Scoring
-                    logger.info("=" * 60)
-                    logger.info("PHASE 2: Tool Quality Assessment")
-                    logger.info("=" * 60)
-                    if server.tools:
-                        logger.info(f"Evaluating {len(server.tools)} tools")
-                        tool_scorecards = await asyncio.gather(
-                            *[self.judge_tool(tool) for tool in server.tools],
-                            return_exceptions=True,
-                        )
-
-                        # Log any errors from tool judging
-                        successful_scorecards = []
-                        for i, scorecard in enumerate(tool_scorecards):
-                            if isinstance(scorecard, Exception):
-                                logger.error(
-                                    f"Tool {server.tools[i].name} judging failed: {scorecard}"
-                                )
-                            else:
-                                successful_scorecards.append(scorecard)
-
-                        tool_scorecards = successful_scorecards
-                    else:
-                        logger.info("No tools found")
-                        tool_scorecards = []
-
-                    # Phase 3: Functional Testing
-                    fetched_resources: list[FetchedResource] = []
-                    fetched_resource_templates: list[FetchedResourceTemplate] = []
-                    fetched_prompts: list[FetchedPrompt] = []
-                    if self._should_run_functional_test:
-                        logger.info("=" * 60)
-                        logger.info("PHASE 3: Functional Testing")
-                        logger.info("=" * 60)
-
-                        if server.tools:
-                            functional_test = await self.generate_functional_test(
-                                server
-                            )
-
-                            (
-                                functional_test_output,
-                                functional_test_step_outputs,
-                            ) = await self.execute_functional_test(
-                                session, functional_test
-                            )
-
-                            # Judge functional test
-                            functional_test_scorecard = (
-                                await self.judge_functional_test(
-                                    functional_test,
-                                    functional_test_output,
-                                    functional_test_step_outputs,
-                                )
-                            )
-                        else:
-                            functional_test_scorecard = None
-
-                        if server.resources:
-                            logger.info(f"Fetching {len(server.resources)} resources")
-                            fetched_resources = await self.fetch_resources(
-                                session, server
-                            )
-
-                        if server.resource_templates:
-                            logger.info(
-                                f"Fetching {len(server.resource_templates)} resource templates"
-                            )
-                            fetched_resource_templates = (
-                                await self.fetch_resource_templates(session, server)
-                            )
-
-                        if server.prompts:
-                            logger.info(f"Fetching {len(server.prompts)} prompts")
-                            fetched_prompts = await self.fetch_prompts(session, server)
-                    else:
-                        logger.info("=" * 60)
-                        logger.info("PHASE 3: Functional Testing - SKIPPED")
-                        logger.info("=" * 60)
-                        functional_test_scorecard = None
-
-                    # Create final scorecard
-                    logger.info("Creating final server scorecard")
-                    scorecard = ServerScoreCard(
-                        **server.model_dump(),
-                        model=self._model or "N/A",
-                        tool_scorecards=tool_scorecards,
-                        functional_test_scorecard=functional_test_scorecard,
-                        fetched_resources=fetched_resources,
-                        fetched_resource_templates=fetched_resource_templates,
-                        fetched_prompts=fetched_prompts,
-                    )
-
-                    logger.info("=" * 60)
-                    logger.info("Evaluation Complete")
-                    logger.info("=" * 60)
-
-                    return scorecard
+            async with MCPClient(
+                mcp_client(params),
+                sampling_callback=self.sampling_callback,
+                elicitation_callback=self.elicitation_callback,
+                list_roots_callback=self.list_roots_callback,
+                logging_callback=self.logging_callback,
+                mode="auto",
+            ) as session:
+                return await self.interview_connected_client(params, session)
         except Exception as e:
             logger.error(f"Evaluation failed: {e}", exc_info=True)
             logger.error("=" * 60)
             raise
+
+    async def interview_connected_client(
+        self, params: ServerParameters, session: MCPClient
+    ) -> ServerScoreCard:
+        """Perform a complete evaluation using an already-connected MCP Client."""
+        # Phase 1: Server Inspection
+        logger.info("=" * 60)
+        logger.info("PHASE 1: Server Inspection")
+        logger.info("=" * 60)
+        server = await self.inspect_server(params, session)
+
+        # Phase 2: Tool Scoring
+        logger.info("=" * 60)
+        logger.info("PHASE 2: Tool Quality Assessment")
+        logger.info("=" * 60)
+        if server.tools:
+            logger.info(f"Evaluating {len(server.tools)} tools")
+            tool_scorecards = await asyncio.gather(
+                *[self.judge_tool(tool) for tool in server.tools],
+                return_exceptions=True,
+            )
+
+            # Log any errors from tool judging
+            successful_scorecards = []
+            for i, scorecard in enumerate(tool_scorecards):
+                if isinstance(scorecard, Exception):
+                    logger.error(
+                        f"Tool {server.tools[i].name} judging failed: {scorecard}"
+                    )
+                else:
+                    successful_scorecards.append(scorecard)
+
+            tool_scorecards = successful_scorecards
+        else:
+            logger.info("No tools found")
+            tool_scorecards = []
+
+        # Phase 3: Functional Testing
+        fetched_resources: list[FetchedResource] = []
+        fetched_resource_templates: list[FetchedResourceTemplate] = []
+        fetched_prompts: list[FetchedPrompt] = []
+        if self._should_run_functional_test:
+            logger.info("=" * 60)
+            logger.info("PHASE 3: Functional Testing")
+            logger.info("=" * 60)
+
+            if server.tools:
+                functional_test = await self.generate_functional_test(server)
+
+                (
+                    functional_test_output,
+                    functional_test_step_outputs,
+                ) = await self.execute_functional_test(session, functional_test)
+
+                # Judge functional test
+                functional_test_scorecard = await self.judge_functional_test(
+                    functional_test,
+                    functional_test_output,
+                    functional_test_step_outputs,
+                )
+            else:
+                functional_test_scorecard = None
+
+            if server.resources:
+                logger.info(f"Fetching {len(server.resources)} resources")
+                fetched_resources = await self.fetch_resources(session, server)
+
+            if server.resource_templates:
+                logger.info(
+                    f"Fetching {len(server.resource_templates)} resource templates"
+                )
+                fetched_resource_templates = await self.fetch_resource_templates(
+                    session, server
+                )
+
+            if server.prompts:
+                logger.info(f"Fetching {len(server.prompts)} prompts")
+                fetched_prompts = await self.fetch_prompts(session, server)
+        else:
+            logger.info("=" * 60)
+            logger.info("PHASE 3: Functional Testing - SKIPPED")
+            logger.info("=" * 60)
+            functional_test_scorecard = None
+
+        # Create final scorecard
+        logger.info("Creating final server scorecard")
+        scorecard = ServerScoreCard(
+            **server.model_dump(),
+            model=self._model or "N/A",
+            tool_scorecards=tool_scorecards,
+            functional_test_scorecard=functional_test_scorecard,
+            fetched_resources=fetched_resources,
+            fetched_resource_templates=fetched_resource_templates,
+            fetched_prompts=fetched_prompts,
+        )
+
+        logger.info("=" * 60)
+        logger.info("Evaluation Complete")
+        logger.info("=" * 60)
+
+        return scorecard

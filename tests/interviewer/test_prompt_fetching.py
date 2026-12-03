@@ -15,7 +15,6 @@ from mcp.types import (
     TextContent,
     TextResourceContents,
 )
-from pydantic import AnyUrl
 
 from mcp_interviewer.interviewer.prompt_fetching import fetch_prompts
 from mcp_interviewer.models import (
@@ -32,9 +31,9 @@ def _make_server(prompts: list[Prompt] | None = None) -> Server:
     return Server(
         parameters=StdioServerParameters(command="echo", args=[]),
         initialize_result=InitializeResult(
-            protocolVersion="2025-06-18",
+            protocol_version="2025-06-18",
             capabilities=ServerCapabilities(),
-            serverInfo=Implementation(name="test-server", version="1.0.0"),
+            server_info=Implementation(name="test-server", version="1.0.0"),
         ),
         tools=[],
         resources=[],
@@ -193,8 +192,8 @@ def test_prompts_report_renders_fetched_content_and_errors():
                     content=EmbeddedResource(
                         type="resource",
                         resource=TextResourceContents(
-                            uri=AnyUrl("docs://mcp/prompts.md"),
-                            mimeType="text/markdown",
+                            uri="docs://mcp/prompts.md",
+                            mime_type="text/markdown",
                             text="# MCP Prompts",
                         ),
                     ),

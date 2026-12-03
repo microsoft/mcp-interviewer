@@ -5,7 +5,8 @@ description = "A tool for analyzing and testing MCP (Model Context Protocol) ser
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp>=1.10.1,<2",
+    "httpx2>=2.10.0",
+    "mcp>=2,<3",
     "openai>=1.93.3",
     "tiktoken>=0.11.0",
     "jsonschema>=4.0.0",
@@ -52,13 +53,17 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["F", "I", "UP"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.poe.tasks]
-format = "ruff format src"
-formatcheck = "ruff format --check src"
-lint = "ruff check src"
-lintfix = "ruff check --fix src"
+format = "ruff format src tests"
+formatcheck = "ruff format --check src tests"
+lint = "ruff check src tests"
+lintfix = "ruff check --fix src tests"
 typecheck = "pyright src"
-check = ["formatcheck",  "lint",  "typecheck"]
-precommit = ["formatcheck",  "lint"]
+test = "pytest"
+check = ["formatcheck", "lint", "typecheck", "test"]
+precommit = ["formatcheck", "lint"]
 fix = ["format", "lintfix"]
-example = "mcp-interviewer --test --model gpt-4.1 'docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything'"
+example = "mcp-interviewer --test --model gpt-5-mini 'docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything'"

@@ -13,7 +13,7 @@ def test_flat_schema_passes():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "name": {"type": "string"},
@@ -33,7 +33,7 @@ def test_nested_properties_fails():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "user": {
@@ -58,7 +58,7 @@ def test_array_of_flat_objects_passes():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "users": {
@@ -81,7 +81,7 @@ def test_array_with_nested_properties_fails():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "users": {
@@ -112,7 +112,7 @@ def test_ref_to_object_with_properties_fails():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "user": {"$ref": "#/definitions/User"},
@@ -139,7 +139,7 @@ def test_ref_to_primitive_passes():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "userId": {"$ref": "#/definitions/UserId"},
@@ -162,7 +162,7 @@ def test_ref_to_nested_definition_fails():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "user": {"$ref": "#/definitions/User"},
@@ -193,7 +193,7 @@ def test_defs_keyword():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "user": {"$ref": "#/$defs/User"},
@@ -225,7 +225,7 @@ def test_union_with_flat_schemas_passes(union_keyword):
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "value": {
@@ -249,7 +249,7 @@ def test_union_with_nested_properties_fails(union_keyword):
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "value": {
@@ -282,7 +282,7 @@ def test_circular_ref_handled_gracefully():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "node": {"$ref": "#/definitions/Node"},
@@ -310,7 +310,7 @@ def test_empty_schema_passes():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={},
+        input_schema={},
     )
 
     constraint = ToolInputSchemaFlatnessConstraint()
@@ -323,7 +323,7 @@ def test_no_properties_field_passes():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "additionalProperties": {"type": "string"},
         },
@@ -339,7 +339,7 @@ def test_nested_arrays_fails():
     tool = Tool(
         name="test_tool",
         description="A test tool",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "data": {
@@ -367,7 +367,7 @@ def test_complex_schema_with_nested_properties():
     tool = Tool(
         name="create_user",
         description="Create a new user",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string"},

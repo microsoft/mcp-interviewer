@@ -55,15 +55,15 @@ class ToolsReport(BaseReport):
 
             # Input schema
             self.add_text("**Input Schema:**")
-            if tool.inputSchema:
-                self.add_code_block(json.dumps(tool.inputSchema, indent=2), "json")
+            if tool.input_schema:
+                self.add_code_block(json.dumps(tool.input_schema, indent=2), "json")
             else:
                 self.add_text("_No Input Schema_")
 
             # Output schema
             self.add_text("**Output Schema:**")
-            if tool.outputSchema:
-                self.add_code_block(json.dumps(tool.outputSchema, indent=2), "json")
+            if tool.output_schema:
+                self.add_code_block(json.dumps(tool.output_schema, indent=2), "json")
             else:
                 self.add_text("_No Output Schema_")
 

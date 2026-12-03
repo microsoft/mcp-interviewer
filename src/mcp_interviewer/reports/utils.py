@@ -32,8 +32,8 @@ def format_resource_contents(
     blocks: list[str] = []
     for item in result.contents:
         text = f"[Resource: {item.uri}]"
-        if item.mimeType:
-            text += f"\n\tMIME type: {item.mimeType}"
+        if item.mime_type:
+            text += f"\n\tMIME type: {item.mime_type}"
 
         if isinstance(item, TextResourceContents):
             text += "\n\n" + item.text
@@ -50,23 +50,23 @@ def format_content_block(content: ContentBlock, max_chars: int = 500) -> str:
         text = content.text
     elif isinstance(content, ImageContent):
         text = (
-            f"[Image: {content.mimeType}]\n\tSize: {len(content.data)} bytes (base64)"
+            f"[Image: {content.mime_type}]\n\tSize: {len(content.data)} bytes (base64)"
         )
     elif isinstance(content, AudioContent):
         text = (
-            f"[Audio: {content.mimeType}]\n\tSize: {len(content.data)} bytes (base64)"
+            f"[Audio: {content.mime_type}]\n\tSize: {len(content.data)} bytes (base64)"
         )
     elif isinstance(content, ResourceLink):
         text = f"[Resource Link: {content.uri}]"
-        if content.mimeType:
-            text += f"\n\tMIME type: {content.mimeType}"
+        if content.mime_type:
+            text += f"\n\tMIME type: {content.mime_type}"
         if content.description:
             text += f"\n\tDescription: {content.description}"
     elif isinstance(content, EmbeddedResource):
         resource = content.resource
         text = f"[Embedded Resource: {resource.uri}]"
-        if resource.mimeType:
-            text += f"\n\tMIME type: {resource.mimeType}"
+        if resource.mime_type:
+            text += f"\n\tMIME type: {resource.mime_type}"
         if isinstance(resource, TextResourceContents):
             text += "\n\n" + resource.text
         else:
@@ -138,8 +138,8 @@ def get_server_info(scorecard: ServerScoreCard) -> dict[str, str | None]:
         "instructions": None,
     }
 
-    if scorecard.initialize_result.serverInfo:
-        server_info = scorecard.initialize_result.serverInfo
+    if scorecard.server_info:
+        server_info = scorecard.server_info
         info["title"] = server_info.title
         info["name"] = server_info.name
         info["version"] = server_info.version
@@ -156,7 +156,7 @@ def get_server_info(scorecard: ServerScoreCard) -> dict[str, str | None]:
             # For SSE and StreamableHttp, use the URL as title
             info["title"] = str(scorecard.parameters.url)
 
-    info["protocol_version"] = str(scorecard.initialize_result.protocolVersion)
-    info["instructions"] = scorecard.initialize_result.instructions
+    info["protocol_version"] = str(scorecard.protocol_version)
+    info["instructions"] = scorecard.instructions
 
     return info

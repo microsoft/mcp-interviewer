@@ -59,7 +59,7 @@ class ToolInputSchemaFlatnessConstraint(ToolConstraint):
         Yields:
             ConstraintViolation: Warning if inputSchema contains nested "properties" fields
         """
-        root_schema = tool.inputSchema
+        root_schema = tool.input_schema
 
         def has_nested_structure(
             obj: Any,

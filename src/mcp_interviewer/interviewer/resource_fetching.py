@@ -5,9 +5,8 @@ import re
 from typing import Any
 from urllib.parse import quote
 
-from mcp import ClientSession
+from mcp import Client as MCPClient
 from mcp.types import Resource, ResourceTemplate
-from pydantic import AnyUrl
 
 from .. import prompts
 from ..models import (
@@ -72,7 +71,7 @@ def expand_uri_template(uri_template: str, arguments: dict[str, Any]) -> str:
 
 
 async def fetch_resources(
-    session: ClientSession,
+    session: MCPClient,
     resources: list[Resource],
 ) -> list[FetchedResource]:
     """Fetch each static resource exposed by the server."""
@@ -81,7 +80,7 @@ async def fetch_resources(
         uri_str = str(resource.uri)
         try:
             logger.debug(f"Fetching resource '{uri_str}'")
-            read_result = await session.read_resource(resource.uri)
+            read_result = await session.read_resource(uri_str)
             fetched.append(FetchedResource(uri=uri_str, result=read_result))
         except Exception as e:
             logger.warning(f"Failed to fetch resource '{uri_str}': {e}", exc_info=True)
@@ -92,7 +91,7 @@ async def fetch_resources(
 async def fetch_resource_templates(
     client: Client,
     model: str,
-    session: ClientSession,
+    session: MCPClient,
     server: Server,
 ) -> list[FetchedResourceTemplate]:
     """Generate arguments for each resource template and fetch the expanded URI."""
@@ -103,7 +102,7 @@ async def fetch_resource_templates(
     parameterized: list[ResourceTemplate] = [
         template
         for template in templates
-        if extract_template_variables(template.uriTemplate)
+        if extract_template_variables(template.uri_template)
     ]
 
     args_by_template: dict[str, dict[str, Any]] = {}
@@ -123,35 +122,35 @@ async def fetch_resource_templates(
 
     fetched: list[FetchedResourceTemplate] = []
     for template in templates:
-        has_vars = bool(extract_template_variables(template.uriTemplate))
+        has_vars = bool(extract_template_variables(template.uri_template))
         if has_vars and generation_error is not None:
             fetched.append(
                 FetchedResourceTemplate(
                     name=template.name,
-                    uri_template=template.uriTemplate,
+                    uri_template=template.uri_template,
                     arguments={},
-                    uri=template.uriTemplate,
+                    uri=template.uri_template,
                     exception=f"Failed to generate template arguments: {generation_error}",
                 )
             )
             continue
 
-        arguments = args_by_template.get(template.uriTemplate, {}) if has_vars else {}
+        arguments = args_by_template.get(template.uri_template, {}) if has_vars else {}
         expanded_uri = (
-            expand_uri_template(template.uriTemplate, arguments)
+            expand_uri_template(template.uri_template, arguments)
             if has_vars
-            else template.uriTemplate
+            else template.uri_template
         )
 
         try:
             logger.debug(
                 f"Fetching resource template '{template.name}' at '{expanded_uri}'"
             )
-            read_result = await session.read_resource(AnyUrl(expanded_uri))
+            read_result = await session.read_resource(expanded_uri)
             fetched.append(
                 FetchedResourceTemplate(
                     name=template.name,
-                    uri_template=template.uriTemplate,
+                    uri_template=template.uri_template,
                     arguments=arguments,
                     uri=expanded_uri,
                     result=read_result,
@@ -165,7 +164,7 @@ async def fetch_resource_templates(
             fetched.append(
                 FetchedResourceTemplate(
                     name=template.name,
-                    uri_template=template.uriTemplate,
+                    uri_template=template.uri_template,
                     arguments=arguments,
                     uri=expanded_uri,
                     exception=str(e),

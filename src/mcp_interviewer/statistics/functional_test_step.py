@@ -73,7 +73,7 @@ class ToolCallOutputIsErrorStatistic(FunctionalTestStepStatistic):
         self, step: FunctionalTestStepScoreCard
     ) -> Generator[StatisticValue, None, None]:
         yield StatisticValue(
-            self, 1 if (step.tool_output and step.tool_output.isError) else 0
+            self, 1 if (step.tool_output and step.tool_output.is_error) else 0
         )
 
 

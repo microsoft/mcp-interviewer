@@ -51,7 +51,7 @@ class ResourceTemplatesReport(BaseReport):
                 self.add_blank_line()
 
             # Template URI pattern
-            self.add_text(f"**URI Template:** `{template.uriTemplate}`")
+            self.add_text(f"**URI Template:** `{template.uri_template}`")
             self.add_blank_line()
 
             # Template description
@@ -60,18 +60,25 @@ class ResourceTemplatesReport(BaseReport):
                 self.add_blank_line()
 
             # MIME type
-            if template.mimeType:
-                self.add_text(f"**MIME Type:** {template.mimeType}")
+            if template.mime_type:
+                self.add_text(f"**MIME Type:** {template.mime_type}")
                 self.add_blank_line()
 
             # Annotations if present
-            if hasattr(template, "annotations") and template.annotations:
+            if template.annotations:
                 self.add_text("**Annotations:**")
-                self.add_code_block(json.dumps(template.annotations, indent=2), "json")
+                annotations_json = (
+                    template.annotations.model_dump_json(
+                        indent=2, exclude_none=True, by_alias=True
+                    )
+                    if hasattr(template.annotations, "model_dump_json")
+                    else json.dumps(template.annotations, indent=2)
+                )
+                self.add_code_block(annotations_json, "json")
                 self.add_blank_line()
 
             # Fetched template content if available
-            fetched = fetched_by_template.get((template.name, template.uriTemplate))
+            fetched = fetched_by_template.get((template.name, template.uri_template))
             if fetched is not None:
                 if fetched.arguments:
                     self.add_text("**Generated Arguments (🤖):**")
