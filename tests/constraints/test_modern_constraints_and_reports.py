@@ -320,8 +320,9 @@ def test_modern_reports_render_annotations_extensions_apps_and_context_budget():
     )
 
     info_md = ServerInfoReport(sc).build()
-    assert "Server with MCP Apps and Tasks." in info_md
-    assert "https://example.com" in info_md
+    info_lines = info_md.splitlines()
+    assert "**Description:** Server with MCP Apps and Tasks." in info_lines
+    assert "**Website:** https://example.com" in info_lines
     assert "OAuth 2.1" in info_md
 
     caps_md = CapabilitiesReport(sc).build()
