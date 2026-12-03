@@ -5,6 +5,7 @@ from datetime import datetime
 
 from ... import __version__
 from ...models import ServerScoreCard
+from ...redaction import redact_cli_args, redact_server_parameters
 from ..base import BaseReport
 
 
@@ -45,7 +46,7 @@ class InterviewerInfoReport(BaseReport):
         # Add CLI command from sys.argv
         if sys.argv:
             self.add_title("CLI Command", 4)
-            cli_command = "mcp-interviewer" + " ".join(sys.argv[1:])
+            cli_command = redact_cli_args(sys.argv[1:])
             self.add_code_block(cli_command, "bash")
             self.add_blank_line()
 
@@ -58,7 +59,7 @@ class InterviewerInfoReport(BaseReport):
         """Add launch parameters section."""
         self.add_title("Server Launch Parameters", 4)
 
-        params = self._scorecard.parameters
+        params = redact_server_parameters(self._scorecard.parameters)
         if params.connection_type == "stdio":
             self.add_text(f"**Command:** `{params.command}`")
             self.add_blank_line()

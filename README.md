@@ -50,6 +50,7 @@ Use `--constraints [CODE ...]` to customize output.
 | `ONP` | OpenAI name pattern (a-zA-Z0-9_-) |
 | `OTL` | OpenAI token length limit |
 | `OA` | All OpenAI constraints |
+| `TSF` | Tool input schema flatness (no nested objects/arrays) |
 
 </details>
 
@@ -157,6 +158,8 @@ Which will generate a report like [this](./mcp-interview.md).
 
 - `--constraints [CODE ...]`: Customize which constraints to check
 - `--reports [CODE ...]`: Customize which report sections to include
+- `--out-dir / -o DIR`, `--out-name NAME`: Control output directory (auto-created) and base report filename
+- `--env [KEY=VALUE | KEY ...]`, `--cwd DIR`: Pass environment variables (or inherit by name) and working directory to stdio servers
 - `--test`: Enable functional testing. 🚨 ***This option causes mcp-interviewer to invoke the server's tools. Be careful to limit the server's access to your host system, sensitive data, etc before using these options.***
 - `--judge-tools`: Enable experimental LLM evaluation of tools
 - `--judge-test`: Enable experimental LLM evaluation of functional tests (requires `--test`)

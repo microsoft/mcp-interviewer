@@ -50,6 +50,29 @@ def get_shorthand_codes() -> dict[str, str]:
     return SHORTHAND_REPORT_MAPPING
 
 
+def resolve_report_names(names: list[str]) -> list[str]:
+    """Resolve CLI report names or shorthand codes, raising on unknown entries."""
+    resolved: list[str] = []
+    unknown: list[str] = []
+    for name in names:
+        if name.upper() in SHORTHAND_REPORT_MAPPING:
+            resolved.append(SHORTHAND_REPORT_MAPPING[name.upper()])
+        elif name.lower() in REPORT_MAPPING:
+            resolved.append(name.lower())
+        else:
+            unknown.append(name)
+
+    if unknown:
+        valid = ", ".join(
+            f"{cls.cli_name()} ({cls.cli_code()})" for cls in REPORT_CLASSES
+        )
+        raise ValueError(
+            f"Unknown report(s): {', '.join(unknown)}. Valid options: {valid}"
+        )
+
+    return resolved
+
+
 __all__ = [
     "BaseReport",
     "FullReport",
@@ -61,4 +84,5 @@ __all__ = [
     "SHORTHAND_REPORT_MAPPING",
     "get_available_reports",
     "get_shorthand_codes",
+    "resolve_report_names",
 ]

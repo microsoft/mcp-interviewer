@@ -6,7 +6,8 @@ from .constraints import get_selected_constraints
 from .constraints.base import Severity
 from .interviewer import MCPInterviewer
 from .models import Client, ServerParameters
-from .reports import FullReport
+from .redaction import redact_server_parameters
+from .reports import FullReport, resolve_report_names
 from .reports.base import BaseReportOptions
 from .reports.custom import CustomReport
 
@@ -17,7 +18,7 @@ async def amain(
     client: Client | None,
     model: str | None,
     params: ServerParameters,
-    out_dir=Path("."),
+    out_dir: str | Path = Path("."),
     should_judge_tool: bool = False,
     should_judge_functional_test: bool = False,
     should_run_functional_test: bool = False,
@@ -25,12 +26,13 @@ async def amain(
     no_collapse: bool = False,
     selected_constraints: list[str] | None = None,
     fail_on_warnings: bool = False,
+    out_name: str = "mcp-interview",
 ) -> int:
     """Asynchronous main function to evaluate an MCP server and generate reports.
 
     Performs a complete server evaluation and saves the results in multiple formats:
-    - Full markdown report (mcp-interview.md) or custom report based on options
-    - Raw JSON data (mcp-interview.json)
+    - Full markdown report (<out_name>.md) or custom report based on options
+    - Raw JSON data (<out_name>.json)
 
     Args:
         client: OpenAI client for LLM-based evaluation
@@ -44,8 +46,14 @@ async def amain(
         no_collapse: If True, don't use collapsible sections in the report (default: False)
         selected_constraints: List of constraint names or codes to check (all if None)
         fail_on_warnings: Return a non-zero exit code if any constraint violations with WARNING severity are encountered. (default: False)
+        out_name: Base filename (without extension) for output .md and .json files (default: "mcp-interview")
     """
     exit_code = 0
+
+    # Validate selections before connecting to the server
+    constraint_classes = get_selected_constraints(selected_constraints)
+    if custom_reports:
+        resolve_report_names(custom_reports)
 
     # Only create interviewer with client/model if LLM features are needed
     if should_run_functional_test or should_judge_tool or should_judge_functional_test:
@@ -61,8 +69,8 @@ async def amain(
     else:
         # Create a minimal interviewer that only does server inspection
         interviewer = MCPInterviewer(
-            None,  # Will need to modify MCPInterviewer to handle this
-            None,  # Will need to modify MCPInterviewer to handle this
+            None,
+            None,
             False,
             False,
             False,
@@ -74,7 +82,6 @@ async def amain(
     logger.info("PHASE 4: Constraint Checking")
     logger.info("=" * 60)
     violations = []
-    constraint_classes = get_selected_constraints(selected_constraints)
     for constraint_class in constraint_classes:
         constraint = constraint_class()
         violations.extend(list(constraint.test(interview)))
@@ -101,30 +108,33 @@ async def amain(
         score_functional_test=should_judge_functional_test,
     )
 
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
     # Generate the appropriate report based on options
+    md_path = out_path / f"{out_name}.md"
     if custom_reports:
-        # Custom report with selected components
-        path = out_dir / Path("mcp-interview.md")
         logger.info(
-            f"Saving custom interview with reports: {', '.join(custom_reports)} to {path}"
+            f"Saving custom interview with reports: {', '.join(custom_reports)} to {md_path}"
         )
-        with open(path, "w") as fd:
+        with open(md_path, "w") as fd:
             report = CustomReport(
                 interview, custom_reports, violations, options, selected_constraints
             )
             fd.write(report.build())
     else:
-        # Full report (default)
-        path = out_dir / Path("mcp-interview.md")
-        logger.info(f"Saving full interview to {path}")
-        with open(path, "w") as fd:
+        logger.info(f"Saving full interview to {md_path}")
+        with open(md_path, "w") as fd:
             report = FullReport(interview, violations, options, selected_constraints)
             fd.write(report.build())
 
-    path = out_dir / Path("mcp-interview.json")
-    logger.info(f"Saving interview json data to {path}")
-    with open(path, "w") as fd:
-        fd.write(interview.model_dump_json(indent=2))
+    json_path = out_path / f"{out_name}.json"
+    logger.info(f"Saving interview json data to {json_path}")
+    safe_interview = interview.model_copy(
+        update={"parameters": redact_server_parameters(interview.parameters)}
+    )
+    with open(json_path, "w") as fd:
+        fd.write(safe_interview.model_dump_json(indent=2))
 
     return exit_code
 
@@ -133,7 +143,7 @@ def main(
     client: Client | None,
     model: str | None,
     params: ServerParameters,
-    out_dir=Path("."),
+    out_dir: str | Path = Path("."),
     should_judge_tool: bool = False,
     should_judge_functional_test: bool = False,
     should_run_functional_test: bool = False,
@@ -141,6 +151,7 @@ def main(
     no_collapse: bool = False,
     selected_constraints: list[str] | None = None,
     fail_on_warnings: bool = False,
+    out_name: str = "mcp-interview",
 ) -> int:
     """Synchronous wrapper for the main evaluation function.
 
@@ -155,6 +166,8 @@ def main(
         custom_reports: List of specific report names to include
         no_collapse: If True, don't use collapsible sections in the report (default: False)
         selected_constraints: List of constraint names or codes to check (all if None)
+        fail_on_warnings: Return a non-zero exit code if any constraint violations with WARNING severity are encountered. (default: False)
+        out_name: Base filename (without extension) for output .md and .json files (default: "mcp-interview")
     """
     return asyncio.run(
         amain(
@@ -168,5 +181,7 @@ def main(
             custom_reports,
             no_collapse,
             selected_constraints,
+            fail_on_warnings,
+            out_name,
         )
     )

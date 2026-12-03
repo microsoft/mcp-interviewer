@@ -1,8 +1,98 @@
 import argparse
+import os
+import re
+import shlex
 import sys
 
+from .models import (
+    ServerParameters,
+    SseServerParameters,
+    StdioServerParameters,
+    StreamableHttpServerParameters,
+)
 
-def cli():
+_ENV_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _parse_env_args(env_args: list[str] | None) -> dict[str, str]:
+    """Parse --env arguments in KEY=VALUE or KEY (inherit from os.environ) format."""
+    env: dict[str, str] = {}
+    if not env_args:
+        return env
+    for item in env_args:
+        if "=" in item:
+            key, value = item.split("=", 1)
+            if not key:
+                raise ValueError(f"Invalid --env entry (empty key): {item}")
+            env[key] = value
+        else:
+            if item not in os.environ:
+                raise ValueError(
+                    f"Environment variable '{item}' specified via --env is not set in the current environment."
+                )
+            env[item] = os.environ[item]
+    return env
+
+
+def _parse_server_params(
+    server_params_str: str,
+    remote_connection_type: str = "streamable_http",
+    headers: list[str] | None = None,
+    timeout: int = 5,
+    sse_read_timeout: int = 300,
+    env_args: list[str] | None = None,
+    cwd: str | None = None,
+) -> ServerParameters:
+    """Parse CLI server parameters into stdio, SSE, or streamable HTTP parameters."""
+    if server_params_str.startswith(("http://", "https://")):
+        parsed_headers: dict[str, str] = {}
+        if headers:
+            for header in headers:
+                if "=" in header:
+                    key, value = header.split("=", 1)
+                    parsed_headers[key] = value
+                else:
+                    raise ValueError(
+                        f"Header argument does not match expected KEY=VALUE format: {header}"
+                    )
+
+        if remote_connection_type == "sse":
+            return SseServerParameters(
+                url=server_params_str,
+                headers=parsed_headers if parsed_headers else None,
+                timeout=timeout,
+                sse_read_timeout=sse_read_timeout,
+            )
+        return StreamableHttpServerParameters(
+            url=server_params_str,
+            headers=parsed_headers if parsed_headers else None,
+            timeout=timeout,
+            sse_read_timeout=sse_read_timeout,
+        )
+
+    params_list = shlex.split(server_params_str)
+    env: dict[str, str] = {}
+    idx = 0
+    while idx < len(params_list) and _ENV_ASSIGNMENT_RE.match(params_list[idx]):
+        key, value = params_list[idx].split("=", 1)
+        env[key] = value
+        idx += 1
+
+    command_tokens = params_list[idx:]
+    if not command_tokens:
+        raise ValueError("Server command cannot be empty.")
+
+    env.update(_parse_env_args(env_args))
+
+    return StdioServerParameters(
+        command=command_tokens[0],
+        args=command_tokens[1:],
+        env=env if env else None,
+        cwd=cwd,
+    )
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
@@ -32,19 +122,34 @@ def cli():
     )
     parser.add_argument("--out-dir", "-o", default=".")
     parser.add_argument(
+        "--out-name",
+        default="mcp-interview",
+        help="Base filename (without extension) for generated .md and .json reports (default: mcp-interview)",
+    )
+    parser.add_argument(
         "--log-level", default="INFO", choices=["DEBUG", "INFO", "WARN", "ERROR"]
     )
     parser.add_argument(
         "--headers", nargs="*", help="Remote MCP connection headers in KEY=VALUE format"
     )
     parser.add_argument(
+        "--env",
+        nargs="*",
+        help="Environment variables for stdio MCP server in KEY=VALUE format (or KEY to inherit from current environment)",
+    )
+    parser.add_argument(
+        "--cwd",
+        default=None,
+        help="Working directory for stdio MCP server",
+    )
+    parser.add_argument(
         "--timeout", default=5, type=int, help="Remote MCP connection timeout"
     )
     parser.add_argument(
         "--sse-read-timeout",
-        default=5,
+        default=300,
         type=int,
-        help="Remote MCP connection read timeout",
+        help="Remote MCP connection read timeout in seconds (default: 300)",
     )
     parser.add_argument(
         "--judge-tools",
@@ -92,66 +197,47 @@ def cli():
         help="Return non-zero exit code if any constraint violations with WARNING severity are encountered.",
     )
 
+    return parser
+
+
+def cli():
+    parser = _build_parser()
     args = parser.parse_args()
 
     import logging
 
     logging.basicConfig(level=getattr(logging, args.log_level))
 
-    from .models import (
-        SseServerParameters,
-        StdioServerParameters,
-        StreamableHttpServerParameters,
-    )
+    from .constraints import get_selected_constraints
+    from .reports import resolve_report_names
 
-    # Parse server-params to determine if it's a URL or command
-    server_params_str = args.server_params
-
-    # Check if it's a URL (starts with http:// or https://)
-    if server_params_str.startswith(("http://", "https://")):
-        # Remote connection
-        url = server_params_str
-
-        # Parse headers if provided
-        headers = {}
-        if args.headers:
-            for header in args.headers:
-                if "=" in header:
-                    key, value = header.split("=", 1)
-                    headers[key] = value
-                else:
-                    raise ValueError(
-                        f"Header argument does not match expected KEY=VALUE format: {header}"
-                    )
-
-        # Create appropriate remote server parameters
-        if args.remote_connection_type == "sse":
-            params = SseServerParameters(
-                url=url,
-                headers=headers if headers else None,
-                timeout=args.timeout,
-                sse_read_timeout=args.sse_read_timeout,
+    try:
+        if args.constraints:
+            get_selected_constraints(args.constraints)
+        if args.reports:
+            resolve_report_names(args.reports)
+        if not args.out_name or "/" in args.out_name or "\\" in args.out_name:
+            raise ValueError(
+                "--out-name must be a non-empty filename without path separators."
             )
-        else:  # streamable_http
-            params = StreamableHttpServerParameters(
-                url=url,
-                headers=headers if headers else None,
-                timeout=args.timeout,
-                sse_read_timeout=args.sse_read_timeout,
-            )
-    else:
-        # Local stdio connection - parse as command and args
-        import shlex
-
-        params_list = shlex.split(server_params_str)
-        params_command = params_list[0]
-        params_args = params_list[1:] if len(params_list) > 1 else []
-
-        params = StdioServerParameters(command=params_command, args=params_args)
+        params = _parse_server_params(
+            args.server_params,
+            remote_connection_type=args.remote_connection_type,
+            headers=args.headers,
+            timeout=args.timeout,
+            sse_read_timeout=args.sse_read_timeout,
+            env_args=args.env,
+            cwd=args.cwd,
+        )
+    except ValueError as e:
+        parser.error(str(e))
 
     # Handle the --judge flag which enables experimental judging operations (disabled by default)
     should_judge_tool = args.judge or args.judge_tools
     should_judge_functional_test = args.judge or args.judge_test
+
+    if args.judge_test and not args.test:
+        parser.error("--judge-test requires --test")
 
     # Check if model is required but not provided
     requires_llm = args.test or should_judge_tool or should_judge_functional_test
@@ -159,6 +245,23 @@ def cli():
         parser.error(
             "--model is required when using --test, --judge, --judge-tools, or --judge-test"
         )
+
+    # Parse client kwargs before prompting for risk confirmation
+    client_kwargs: dict[str, object] = {}
+    if requires_llm:
+        for kwarg in args.client_kwargs:
+            if "=" not in kwarg:
+                parser.error(f"Client kwarg must be in key=value format: {kwarg}")
+            key, value = kwarg.split("=", 1)
+            if value.lower() in ("true", "false"):
+                parsed_value: object = value.lower() == "true"
+            elif value.isdigit():
+                parsed_value = int(value)
+            elif value.count(".") == 1 and value.replace(".", "", 1).isdigit():
+                parsed_value = float(value)
+            else:
+                parsed_value = value
+            client_kwargs[key] = parsed_value
 
     if args.test:
         print(
@@ -176,26 +279,14 @@ def cli():
     if requires_llm:
         import importlib
 
-        module, client = args.client.rsplit(".")
-        module = importlib.import_module(module)
-        client = getattr(module, client)
-
-        client_kwargs = {}
-        # Parse client_kwargs from key=value strings
-        for kwarg in args.client_kwargs:
-            if "=" not in kwarg:
-                raise ValueError(f"Client kwarg must be in key=value format: {kwarg}")
-            key, value = kwarg.split("=", 1)
-            # Try to convert value to appropriate type
-            if value.lower() in ("true", "false"):
-                value = value.lower() == "true"
-            elif value.isdigit():
-                value = int(value)
-            elif value.replace(".", "").isdigit():
-                value = float(value)
-            client_kwargs[key] = value
-
-        client = client(**client_kwargs)
+        if "." not in args.client:
+            parser.error(
+                f"--client must be a dotted import path (e.g., openai.OpenAI): {args.client}"
+            )
+        module_name, client_name = args.client.rsplit(".", 1)
+        module = importlib.import_module(module_name)
+        client_cls = getattr(module, client_name)
+        client = client_cls(**client_kwargs)
     else:
         client = None
 
@@ -213,6 +304,7 @@ def cli():
         no_collapse=args.no_collapse,
         selected_constraints=args.constraints,
         fail_on_warnings=args.fail_on_warnings,
+        out_name=args.out_name,
     )
 
     sys.exit(exit_code)
