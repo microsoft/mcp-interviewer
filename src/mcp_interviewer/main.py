@@ -43,7 +43,7 @@ async def amain(
 
     Args:
         client: OpenAI-compatible client (sync or async) for LLM-based evaluation
-        model: Model name to use for evaluation (e.g., "gpt-5-mini")
+        model: Model name to use for evaluation (e.g., "gpt-6-luna")
         params: ServerParameters for the MCP server to evaluate
         out_dir: Directory to save output files (default: current directory)
         should_judge_tool: Whether to perform expensive experimental LLM judging of tools (default: False)

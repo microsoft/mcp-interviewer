@@ -152,7 +152,7 @@ To interview the MCP reference server with constraint checking and functional te
 ```bash
 NPX_CONTAINER="docker run -i --rm node:lts npx"
 
-mcp-interviewer --test --model gpt-5-mini "$NPX_CONTAINER -y @modelcontextprotocol/server-everything"
+mcp-interviewer --test --model gpt-6-luna "$NPX_CONTAINER -y @modelcontextprotocol/server-everything"
 ```
 
 Which will generate a report like [this](./mcp-interview.md).
@@ -187,10 +187,10 @@ mcp-interviewer "$UVX_CONTAINER mcp-server-fetch"
 mcp-interviewer --config .vscode/mcp.json --server my-server
 
 # Add safe read-only functional testing with --test (requires --model)
-mcp-interviewer --model gpt-5-mini --test --read-only --max-test-steps 8 "$UVX_CONTAINER mcp-server-fetch"
+mcp-interviewer --model gpt-6-luna --test --read-only --max-test-steps 8 "$UVX_CONTAINER mcp-server-fetch"
 
 # Add all LLM evaluation with --judge (requires --model and --test)
-mcp-interviewer --model gpt-5-mini --test --judge "$UVX_CONTAINER mcp-server-fetch"
+mcp-interviewer --model gpt-6-luna --test --judge "$UVX_CONTAINER mcp-server-fetch"
 
 # Customize report sections and constraints, and emit SARIF 2.1.0 for CI / Code Scanning
 mcp-interviewer --reports SI CAP TS CV --constraints MS SEC CB --sarif --fail-on-warnings "$UVX_CONTAINER mcp-server-fetch"
@@ -205,7 +205,7 @@ mcp-interviewer diff baseline.json mcp-interview.json --fail-on-breaking
 
 ### Bring Your Own Models
 
-MCP Interviewer defaults to `openai.AsyncOpenAI` and accepts any sync or async Python object that follows the OpenAI Chat Completions API (including reasoning models such as `o3`, `o4-mini`, and `gpt-5`).
+MCP Interviewer defaults to `openai.AsyncOpenAI` and accepts any sync or async Python object that follows the OpenAI Chat Completions API (including reasoning models such as `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, and `gpt-6-luna`).
 
 The CLI provides two ways of customizing your model client:
 
@@ -237,7 +237,7 @@ The CLI provides two ways of customizing your model client:
     ```bash
     mcp-interviewer \
       --client "my_client.azure_client" \
-      --model "gpt-5-mini" \
+      --model "gpt-6-luna" \
       --test \
       "docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything"
     ```
@@ -273,7 +273,7 @@ params = StdioServerParameters(
     args=["run", "-i", "--rm", "node:lts", "npx", "-y", "@modelcontextprotocol/server-everything"]
 )
 
-interviewer = MCPInterviewer(client, "gpt-5-mini", should_run_functional_test=True, read_only=True)
+interviewer = MCPInterviewer(client, "gpt-6-luna", should_run_functional_test=True, read_only=True)
 interview = await interviewer.interview_server(params)
 ```
 
@@ -293,7 +293,7 @@ exit_code = main(None, None, params, write_sarif=True)
 # With LLM features
 from openai import AsyncOpenAI
 client = AsyncOpenAI()
-exit_code = main(client, "gpt-5-mini", params, should_run_functional_test=True)
+exit_code = main(client, "gpt-6-luna", params, should_run_functional_test=True)
 ```
 
 ## Limitations

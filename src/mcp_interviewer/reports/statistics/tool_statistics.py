@@ -65,12 +65,12 @@ class ToolStatisticsReport(BaseReport):
             context_tokens = compute_server_context_budget_tokens(
                 self._scorecard.tools, self._scorecard.instructions
             )
-            pct_128k = (context_tokens / 128_000) * 100
             pct_200k = (context_tokens / 200_000) * 100
+            pct_1m = (context_tokens / 1_000_000) * 100
             self.add_table_row(
                 [
                     "Upfront context budget (tools + instructions)",
-                    f"{context_tokens:,} ({pct_128k:.1f}% of 128k / {pct_200k:.1f}% of 200k)",
+                    f"{context_tokens:,} ({pct_200k:.1f}% of 200k / {pct_1m:.1f}% of 1M)",
                     "",
                     "",
                     "",

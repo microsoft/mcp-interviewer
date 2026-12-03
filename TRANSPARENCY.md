@@ -73,7 +73,7 @@ Better performance can be achieved by:
 
 **Choosing effective models:**
 
-- Use capable modern models such as `gpt-5` or `gpt-5-mini` for more accurate LLM-based functional testing and evaluations 
+- Use capable modern models such as `gpt-6.2-sol`, `gpt-6.1-terra`, or `gpt-6-luna` for more accurate LLM-based functional testing and evaluations 
 - Test with the same model family you plan to use in production for the most relevant results 
 
 **Following systematic workflows:**

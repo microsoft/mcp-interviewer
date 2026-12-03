@@ -177,7 +177,7 @@ class OpenAIToolResultTokenLengthConstraint(ToolResultConstraint):
 
     @classmethod
     def sources(cls) -> list[SourceUrl]:
-        return [HttpUrl("https://platform.openai.com/docs/models/compare")]
+        return [HttpUrl("https://developers.openai.com/api/docs/models/compare")]
 
     @staticmethod
     def _serialize_tool_result_text(result: CallToolResult) -> str:
@@ -209,10 +209,9 @@ class OpenAIToolResultTokenLengthConstraint(ToolResultConstraint):
         token_count = len(get_o200k_encoding().encode(result_str))
 
         for model, max_length in [
-            ("128k context models", 128_000),
-            ("o3 / o4-mini", 200_000),
-            ("gpt-5", 400_000),
-            ("1M context models", 1_000_000),
+            ("128k context models (e.g., gpt-oss)", 128_000),
+            ("200k context models", 200_000),
+            ("GPT-6 family (1.05M)", 1_050_000),
         ]:
             if token_count > max_length:
                 yield ConstraintViolation(

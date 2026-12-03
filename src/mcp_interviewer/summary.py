@@ -29,8 +29,8 @@ def format_terminal_summary(
     warning_count = sum(1 for v in violations if v.severity == Severity.WARNING)
 
     budget_tokens = compute_server_context_budget_tokens(scorecard.tools)
-    pct_128k = (budget_tokens / 128_000) * 100
     pct_200k = (budget_tokens / 200_000) * 100
+    pct_1m = (budget_tokens / 1_000_000) * 100
 
     lines = [
         f"MCP Interview Summary — {server_name} {server_version} (protocol {protocol})",
@@ -42,7 +42,7 @@ def format_terminal_summary(
         ),
         (
             f"  Context budget: ~{budget_tokens:,} tokens "
-            f"({pct_128k:.1f}% of 128k / {pct_200k:.1f}% of 200k)"
+            f"({pct_200k:.1f}% of 200k / {pct_1m:.1f}% of 1M)"
         ),
     ]
 

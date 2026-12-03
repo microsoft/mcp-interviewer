@@ -109,7 +109,7 @@ def test_context_budget_constraint_and_non_string_enum_token_counting():
                 },
             },
         },
-        model="gpt-5-mini",
+        model="gpt-6-luna",
     )
     assert tokens > 0
 
