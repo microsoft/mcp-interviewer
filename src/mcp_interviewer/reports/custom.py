@@ -2,7 +2,7 @@
 
 from ..constraints.base import ConstraintViolation
 from ..models import ServerScoreCard
-from . import REPORT_MAPPING, SHORTHAND_REPORT_MAPPING
+from . import REPORT_MAPPING, resolve_report_names
 from .base import BaseReport, BaseReportOptions
 from .functional_test import FunctionalTestReport
 from .interviewer import ConstraintViolationsReport
@@ -37,22 +37,9 @@ class CustomReport(BaseReport):
             selected_constraints: List of selected constraint names/codes (optional)
         """
         super().__init__(scorecard, violations or [], options)
-        self.report_names = self._resolve_report_names(report_names)
+        self.report_names = resolve_report_names(report_names)
         self._selected_constraints = selected_constraints
         self._build()
-
-    def _resolve_report_names(self, names: list[str]) -> list[str]:
-        """Resolve report names, converting shorthand codes to full names."""
-        resolved = []
-        for name in names:
-            # Check if it's a shorthand code (uppercase)
-            if name.upper() in SHORTHAND_REPORT_MAPPING:
-                resolved.append(SHORTHAND_REPORT_MAPPING[name.upper()])
-            # Check if it's already a full name
-            elif name.lower() in REPORT_MAPPING:
-                resolved.append(name.lower())
-            # Skip unknown names
-        return resolved
 
     def _build(self):
         """Build the custom report by composing selected submodules."""

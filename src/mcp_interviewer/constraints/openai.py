@@ -116,10 +116,8 @@ class OpenAIToolNameLengthConstraint(ToolConstraint):
 class OpenAIToolNamePatternConstraint(ToolConstraint):
     """Validates that tool names follow OpenAI's naming pattern requirements.
 
-    OpenAI requires tool names to be valid Python identifiers:
-    - Must start with a letter or underscore
-    - Can contain letters, numbers, and underscores
-    - Must be at least 1 character long
+    OpenAI requires tool names to contain only ASCII letters, digits,
+    underscores, and hyphens (a-z, A-Z, 0-9, _, -), and be at least 1 character long.
     """
 
     @classmethod
@@ -135,12 +133,10 @@ class OpenAIToolNamePatternConstraint(ToolConstraint):
     @classmethod
     def sources(cls) -> list[SourceUrl]:
         return [
-            HttpUrl(
-                "https://github.com/openai/openai-python/blob/e5f93f5daee9f3fc7646833ac235b1693f192a56/src/openai/types/shared_params/function_definition.py#L17-L18"
-            )
+            HttpUrl("https://developers.openai.com/api/docs/guides/function-calling")
         ]
 
-    pattern = re.compile(r"^[a-zA-Z_]+[a-zA-Z0-9_]*$")
+    pattern = re.compile(r"^[a-zA-Z0-9_-]+$")
 
     def test_tool(self, tool: Tool) -> Generator[ConstraintViolation, None, None]:
         """Test if the tool name follows the required pattern.
@@ -154,7 +150,7 @@ class OpenAIToolNamePatternConstraint(ToolConstraint):
         if not self.pattern.fullmatch(tool.name):
             yield ConstraintViolation(
                 self,
-                "name must be a valid python identifier.",
+                "name must contain only a-z, A-Z, 0-9, underscores, and hyphens.",
                 severity=Severity.CRITICAL,
             )
 

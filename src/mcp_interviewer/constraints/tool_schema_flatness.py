@@ -1,13 +1,27 @@
 from collections.abc import Generator
 from typing import Any
+from urllib.parse import unquote
 
-from jsonschema import RefResolver
 from mcp import Tool
 from pydantic import HttpUrl
 
 from mcp_interviewer.constraints.base import ConstraintViolation, Severity
 
 from .base import SourceUrl, ToolConstraint
+
+
+def _resolve_local_ref(root: dict[str, Any], ref: str) -> dict[str, Any] | None:
+    """Resolve an internal JSON Pointer `#/...` within a JSON Schema document."""
+    if not ref.startswith("#/"):
+        return None
+    target: Any = root
+    for token in ref[2:].split("/"):
+        key = unquote(token).replace("~1", "/").replace("~0", "~")
+        if isinstance(target, dict) and key in target:
+            target = target[key]
+        else:
+            return None
+    return target if isinstance(target, dict) else None
 
 
 class ToolInputSchemaFlatnessConstraint(ToolConstraint):
@@ -45,12 +59,10 @@ class ToolInputSchemaFlatnessConstraint(ToolConstraint):
         Yields:
             ConstraintViolation: Warning if inputSchema contains nested "properties" fields
         """
-        # Create a resolver for handling $ref references
-        resolver = RefResolver.from_schema(tool.inputSchema)
+        root_schema = tool.inputSchema
 
         def has_nested_structure(
             obj: Any,
-            resolver: RefResolver,
             depth: int = 0,
             inside_array: bool = False,
             visited: set[str] | None = None,
@@ -59,7 +71,6 @@ class ToolInputSchemaFlatnessConstraint(ToolConstraint):
 
             Args:
                 obj: The object to check
-                resolver: JSON Schema reference resolver
                 depth: Current depth (0 = top level properties)
                 inside_array: Whether we're currently inside an array's items
                 visited: Set of visited $ref URLs to prevent infinite loops
@@ -82,22 +93,18 @@ class ToolInputSchemaFlatnessConstraint(ToolConstraint):
                 return True
 
             # Check $ref
-            if "$ref" in obj:
+            if "$ref" in obj and isinstance(obj["$ref"], str):
                 ref_url = obj["$ref"]
                 # Prevent infinite loops from circular references
                 if ref_url in visited:
                     return False
                 visited.add(ref_url)
 
-                try:
-                    _, resolved = resolver.resolve(ref_url)
-                    if isinstance(resolved, dict) and has_nested_structure(
-                        resolved, resolver, depth, inside_array, visited
-                    ):
-                        return True
-                except Exception:
-                    # If resolution fails, skip this ref
-                    pass
+                resolved = _resolve_local_ref(root_schema, ref_url)
+                if resolved is not None and has_nested_structure(
+                    resolved, depth, inside_array, visited
+                ):
+                    return True
 
             # Recursively check all values in the current object
             for key, value in obj.items():
@@ -106,31 +113,29 @@ class ToolInputSchemaFlatnessConstraint(ToolConstraint):
                     if isinstance(value, dict):
                         for prop_value in value.values():
                             if has_nested_structure(
-                                prop_value, resolver, depth + 1, inside_array, visited
+                                prop_value, depth + 1, inside_array, visited
                             ):
                                 return True
                 elif key == "items":
                     # Check array items - set inside_array=True
                     if isinstance(value, dict):
-                        if has_nested_structure(value, resolver, depth, True, visited):
+                        if has_nested_structure(value, depth, True, visited):
                             return True
                 elif isinstance(value, dict):
                     # Check nested structures (like oneOf, anyOf, allOf, etc.)
-                    if has_nested_structure(
-                        value, resolver, depth, inside_array, visited
-                    ):
+                    if has_nested_structure(value, depth, inside_array, visited):
                         return True
                 elif isinstance(value, list):
                     # Check each item in arrays (like oneOf, anyOf, allOf)
                     for item in value:
                         if isinstance(item, dict) and has_nested_structure(
-                            item, resolver, depth, inside_array, visited
+                            item, depth, inside_array, visited
                         ):
                             return True
 
             return False
 
-        if has_nested_structure(tool.inputSchema, resolver):
+        if has_nested_structure(root_schema):
             yield ConstraintViolation(
                 self,
                 f"Tool '{tool.name}': inputSchema contains nested structures (nested objects or arrays). Tool parameters should be flat.",

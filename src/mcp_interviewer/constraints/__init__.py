@@ -31,18 +31,27 @@ class AllConstraints(CompositeConstraint):
         )
 
 
-# All available constraint classes
-ALL_CONSTRAINT_CLASSES = [
+# OpenAI constraint classes
+OPENAI_CONSTRAINT_CLASSES: list[type[Constraint]] = [
     OpenAIToolCountConstraint,
     OpenAIToolNameLengthConstraint,
     OpenAIToolNamePatternConstraint,
     OpenAIToolResultTokenLengthConstraint,
+]
+
+# All available constraint classes
+ALL_CONSTRAINT_CLASSES: list[type[Constraint]] = [
+    *OPENAI_CONSTRAINT_CLASSES,
     ToolInputSchemaFlatnessConstraint,
 ]
 
 # Create mappings for names and codes
-CONSTRAINT_MAPPING = {cls.cli_name(): cls for cls in ALL_CONSTRAINT_CLASSES}
-SHORTHAND_MAPPING = {cls.cli_code(): cls.cli_name() for cls in ALL_CONSTRAINT_CLASSES}
+CONSTRAINT_MAPPING: dict[str, type[Constraint]] = {
+    cls.cli_name(): cls for cls in ALL_CONSTRAINT_CLASSES
+}
+SHORTHAND_MAPPING: dict[str, str] = {
+    cls.cli_code(): cls.cli_name() for cls in ALL_CONSTRAINT_CLASSES
+}
 
 # Also add the composite constraint
 CONSTRAINT_MAPPING[OpenAIConstraints.cli_name()] = OpenAIConstraints
@@ -59,30 +68,45 @@ def get_selected_constraints(
 
     Returns:
         List of constraint classes to use
+
+    Raises:
+        ValueError: If any selected constraint name or code is unrecognized
     """
     if not selected:
         # Default to all individual constraints (not the composite)
-        return ALL_CONSTRAINT_CLASSES
+        return list(ALL_CONSTRAINT_CLASSES)
 
-    result = []
+    result: list[type[Constraint]] = []
+    unknown: list[str] = []
     for item in selected:
-        # Check if it's a shorthand code
-        if item in SHORTHAND_MAPPING:
-            constraint_name = SHORTHAND_MAPPING[item]
+        upper = item.upper()
+        lower = item.lower()
+        if upper in SHORTHAND_MAPPING:
+            constraint_name = SHORTHAND_MAPPING[upper]
+        elif lower in CONSTRAINT_MAPPING:
+            constraint_name = lower
         else:
-            constraint_name = item
+            unknown.append(item)
+            continue
 
-        if constraint_name in CONSTRAINT_MAPPING:
-            constraint_class = CONSTRAINT_MAPPING[constraint_name]
-            if constraint_class == OpenAIConstraints:
-                # If OpenAIConstraints is selected, add all OpenAI constraints
-                result.extend(ALL_CONSTRAINT_CLASSES)
-            else:
-                result.append(constraint_class)
+        constraint_class = CONSTRAINT_MAPPING[constraint_name]
+        if constraint_class == OpenAIConstraints:
+            result.extend(OPENAI_CONSTRAINT_CLASSES)
+        else:
+            result.append(constraint_class)
+
+    if unknown:
+        valid = ", ".join(
+            f"{cls.cli_name()} ({cls.cli_code()})"
+            for cls in [*ALL_CONSTRAINT_CLASSES, OpenAIConstraints]
+        )
+        raise ValueError(
+            f"Unknown constraint(s): {', '.join(unknown)}. Valid options: {valid}"
+        )
 
     # Remove duplicates while preserving order
-    seen = set()
-    unique_result = []
+    seen: set[type[Constraint]] = set()
+    unique_result: list[type[Constraint]] = []
     for cls in result:
         if cls not in seen:
             seen.add(cls)

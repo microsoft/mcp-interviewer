@@ -6,6 +6,7 @@ import logging
 from mcp import ClientSession
 
 from ..models import Server, ServerParameters
+from ..redaction import redact_server_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +25,14 @@ async def inspect_server(server: ServerParameters, session: ClientSession) -> Se
     Returns:
         Server object containing all discovered features and capabilities
     """
-    if server.connection_type == "stdio":
+    safe_server = redact_server_parameters(server)
+    if safe_server.connection_type == "stdio":
         logger.info(
-            f"Starting server inspection for: {server.command} {' '.join(server.args or [])}"
+            f"Starting server inspection for: {safe_server.command} {' '.join(safe_server.args or [])}"
         )
     else:
-        logger.info(f"Starting server inspection for: {server.url}")
-    logger.debug(f"Server parameters: {server}")
+        logger.info(f"Starting server inspection for: {safe_server.url}")
+    logger.debug(f"Server parameters: {safe_server}")
 
     logger.info("Initializing client session...")
     initialize_result = await session.initialize()
@@ -151,7 +153,7 @@ async def inspect_server(server: ServerParameters, session: ClientSession) -> Se
     )
 
     server_obj = Server(
-        parameters=server,
+        parameters=safe_server,
         initialize_result=initialize_result,
         tools=tools,
         resources=resources,
