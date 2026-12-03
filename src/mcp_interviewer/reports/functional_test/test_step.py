@@ -47,6 +47,11 @@ class TestStepReport(BaseReport):
 
     def _check_for_failures(self) -> bool:
         """Check if this step has any failures."""
+        if (
+            self.step.output_schema_validation is not None
+            and not self.step.output_schema_validation.valid
+        ):
+            return True
         for field_name in self.step.model_fields_set:
             field_value = getattr(self.step, field_name)
             if hasattr(field_value, "score") and field_value.score == "fail":
@@ -111,7 +116,14 @@ class TestStepReport(BaseReport):
         """Build the test step report."""
         # Create a collapsible section for each step
         step_title = f"Step {self.step_index + 1}: {self.step.tool_name}"
-        if self.step.exception is not None:
+        if self.step.skipped:
+            step_title += " ⏭️"
+        elif self.step.exception is not None:
+            step_title += " ❌"
+        elif (
+            self.step.output_schema_validation is not None
+            and not self.step.output_schema_validation.valid
+        ):
             step_title += " ❌"
         elif self.step.tool_output is not None and self.step.tool_output.is_error:
             step_title += " ⚠️"
@@ -151,6 +163,13 @@ class TestStepReport(BaseReport):
             self.add_text(f"**Expected Output (🤖):** {self.step.expected_output}")
             self.add_blank_line()
 
+        # Skipped notice
+        if self.step.skipped:
+            self.add_text(
+                f"⏭️ **Skipped:** {self.step.skip_reason or 'Tool execution skipped by policy.'}"
+            )
+            self.add_blank_line()
+
         # Actual output
         if self.step.tool_output:
             self.add_text(
@@ -158,6 +177,21 @@ class TestStepReport(BaseReport):
             )
             self.add_blank_line()
             self._add_tool_output(self.step.tool_output)
+
+        # Deterministic outputSchema validation
+        if self.step.output_schema_validation is not None:
+            validation = self.step.output_schema_validation
+            if validation.valid:
+                self.add_text(
+                    "✅ **Output Schema Validation:** `structuredContent` matches declared `outputSchema`."
+                )
+            else:
+                self.add_text(
+                    "❌ **Output Schema Validation:** Failed against declared `outputSchema`:"
+                )
+                for err in validation.errors:
+                    self.add_text(f"- {err}")
+            self.add_blank_line()
 
         # Fetched linked resources from CallToolResult
         if self.step.fetched_resources:
@@ -260,6 +294,16 @@ class TestStepReport(BaseReport):
             self.add_text("✅ **No Error**")
 
         self.add_blank_line()
+
+        if tool_output.structured_content is not None:
+            self.add_text("**Structured Content:**")
+            structured_str = json.dumps(tool_output.structured_content, indent=2)
+            if len(structured_str) > 500:
+                truncated_chars = len(structured_str) - 500
+                structured_str = (
+                    structured_str[:500] + f"\n... ({truncated_chars} chars truncated)"
+                )
+            self.add_code_block(structured_str, "json")
 
         for content in tool_output.content:
             if content.type == "text":

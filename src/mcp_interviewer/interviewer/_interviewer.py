@@ -53,6 +53,7 @@ from .test_judging import (
 from .test_judging import (
     judge_functional_test_step as _judge_functional_test_step,
 )
+from .test_runner import run_adaptive_functional_test
 from .tool_judging import judge_tool as _judge_tool
 
 logger = logging.getLogger(__name__)
@@ -73,20 +74,31 @@ class MCPInterviewer:
         should_run_functional_test: bool = False,
         should_judge_tool: bool = False,
         should_judge_functional_test: bool = False,
+        *,
+        max_test_steps: int = 10,
+        read_only: bool = False,
+        allow_destructive: bool = False,
     ):
         """Initialize the MCP Interviewer.
 
         Args:
             client: OpenAI client (sync or async) for LLM-based evaluation (None if not using LLM features)
-            model: Model name to use for evaluation (e.g., "gpt-4o") (None if not using LLM features)
+            model: Model name to use for evaluation (e.g., "gpt-5-mini") (None if not using LLM features)
+            should_run_functional_test: Whether to run functional tests (default: False)
             should_judge_tool: Whether to perform expensive experimental LLM judging of tools (default: False)
             should_judge_functional_test: Whether to perform expensive experimental LLM judging of functional tests (default: False)
+            max_test_steps: Maximum number of adaptive tool-call turns during functional testing (default: 10)
+            read_only: Only execute tools annotated readOnlyHint=true during functional testing (default: False)
+            allow_destructive: Allow executing tools annotated destructiveHint=true during functional testing (default: False)
         """
         self._client = client
         self._model = model
         self._should_run_functional_test = should_run_functional_test
         self._should_judge_tool = should_judge_tool
         self._should_judge_functional_test = should_judge_functional_test
+        self._max_test_steps = max_test_steps
+        self._read_only = read_only
+        self._allow_destructive = allow_destructive
         self._request_counters = create_request_counters()
 
     async def judge_tool(self, tool: Tool) -> ToolScoreCard:
@@ -277,36 +289,28 @@ class MCPInterviewer:
         context: ClientRequestContext,
         params: CreateMessageRequestParams,
     ) -> CreateMessageResult:
-        """Callback for handling sampling requests from the server.
-
-        Tracks the number of sampling requests and returns a dummy response.
-
-        Args:
-            context: The request context from the MCP session
-            params: Parameters for the message creation request
-
-        Returns:
-            CreateMessageResult with dummy content
-        """
-        return await sampling_callback(self._request_counters, context, params)
+        """Callback for handling sampling requests from the server."""
+        return await sampling_callback(
+            self._request_counters,
+            context,
+            params,
+            client=self._client,
+            model=self._model,
+        )
 
     async def elicitation_callback(
         self,
         context: ClientRequestContext,
         params: ElicitRequestParams,
     ) -> ElicitResult:
-        """Callback for handling elicitation requests from the server.
-
-        Tracks the number of elicitation requests and cancels them.
-
-        Args:
-            context: The request context from the MCP session
-            params: Parameters for the elicitation request
-
-        Returns:
-            ElicitResult with cancel action
-        """
-        return await elicitation_callback(self._request_counters, context, params)
+        """Callback for handling elicitation requests from the server."""
+        return await elicitation_callback(
+            self._request_counters,
+            context,
+            params,
+            client=self._client,
+            model=self._model,
+        )
 
     async def list_roots_callback(
         self,
@@ -448,12 +452,24 @@ class MCPInterviewer:
             logger.info("=" * 60)
 
             if server.tools:
-                functional_test = await self.generate_functional_test(server)
-
+                if self._client is None or self._model is None:
+                    raise ValueError(
+                        "Client and model are required for functional testing"
+                    )
                 (
+                    functional_test,
                     functional_test_output,
                     functional_test_step_outputs,
-                ) = await self.execute_functional_test(session, functional_test)
+                ) = await run_adaptive_functional_test(
+                    self._client,
+                    self._model,
+                    session,
+                    server,
+                    self._request_counters,
+                    max_steps=self._max_test_steps,
+                    read_only=self._read_only,
+                    allow_destructive=self._allow_destructive,
+                )
 
                 # Judge functional test
                 functional_test_scorecard = await self.judge_functional_test(

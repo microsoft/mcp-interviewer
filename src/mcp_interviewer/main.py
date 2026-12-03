@@ -27,6 +27,9 @@ async def amain(
     selected_constraints: list[str] | None = None,
     fail_on_warnings: bool = False,
     out_name: str = "mcp-interview",
+    max_test_steps: int = 10,
+    read_only: bool = False,
+    allow_destructive: bool = False,
 ) -> int:
     """Asynchronous main function to evaluate an MCP server and generate reports.
 
@@ -65,6 +68,9 @@ async def amain(
             should_run_functional_test,
             should_judge_tool,
             should_judge_functional_test,
+            max_test_steps=max_test_steps,
+            read_only=read_only,
+            allow_destructive=allow_destructive,
         )
     else:
         # Create a minimal interviewer that only does server inspection
@@ -152,23 +158,11 @@ def main(
     selected_constraints: list[str] | None = None,
     fail_on_warnings: bool = False,
     out_name: str = "mcp-interview",
+    max_test_steps: int = 10,
+    read_only: bool = False,
+    allow_destructive: bool = False,
 ) -> int:
-    """Synchronous wrapper for the main evaluation function.
-
-    Args:
-        client: OpenAI client for LLM-based evaluation
-        model: Model name to use for evaluation (e.g., "gpt-4")
-        params: ServerParameters for the MCP server to evaluate
-        out_dir: Directory to save output files (default: current directory)
-        should_judge_tool: Whether to perform expensive experimental LLM judging of tools (default: False)
-        should_judge_functional_test: Whether to perform expensive experimental LLM judging of functional tests (default: False)
-        should_run_functional_test: Whether to run functional tests (default: False)
-        custom_reports: List of specific report names to include
-        no_collapse: If True, don't use collapsible sections in the report (default: False)
-        selected_constraints: List of constraint names or codes to check (all if None)
-        fail_on_warnings: Return a non-zero exit code if any constraint violations with WARNING severity are encountered. (default: False)
-        out_name: Base filename (without extension) for output .md and .json files (default: "mcp-interview")
-    """
+    """Synchronous wrapper for the main evaluation function."""
     return asyncio.run(
         amain(
             client,
@@ -183,5 +177,8 @@ def main(
             selected_constraints,
             fail_on_warnings,
             out_name,
+            max_test_steps=max_test_steps,
+            read_only=read_only,
+            allow_destructive=allow_destructive,
         )
     )

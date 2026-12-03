@@ -1,9 +1,10 @@
 """Test execution functionality."""
 
 import logging
+from collections.abc import Sequence
 
 from mcp import Client as MCPClient
-from mcp.types import CallToolResult, ResourceLink
+from mcp.types import CallToolResult, ResourceLink, Tool
 
 from ..models import (
     FetchedResource,
@@ -11,7 +12,10 @@ from ..models import (
     FunctionalTestOutput,
     FunctionalTestStep,
     FunctionalTestStepOutput,
+    OutputSchemaValidationResult,
 )
+from .output_validation import validate_tool_output_schema
+from .tool_safety import check_tool_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -50,26 +54,39 @@ async def execute_functional_test_step(
     session: MCPClient,
     step: FunctionalTestStep,
     request_counters: dict[str, int],
+    *,
+    tool: Tool | None = None,
+    read_only: bool = False,
+    allow_destructive: bool = False,
 ) -> FunctionalTestStepOutput:
     """Execute a single step of a functional test.
 
-    Calls the specified tool with the given arguments and tracks request counts
-    for sampling, elicitation, list_roots, and logging operations.
-
-    Args:
-        session: The MCP ClientSession to use for tool calls
-        step: The FunctionalTestStep containing tool name and arguments
-        request_counters: Dict containing request counters for tracking
-
-    Returns:
-        FunctionalTestStepOutput with the tool output and request tracking data
+    Enforces tool annotation safety policy, calls the tool, validates any declared
+    outputSchema against structuredContent, fetches ResourceLink blocks, and tracks
+    server-initiated MCP request counts.
     """
+    if tool is not None:
+        allowed, skip_reason = check_tool_allowed(
+            tool,
+            read_only=read_only,
+            allow_destructive=allow_destructive,
+        )
+        if not allowed:
+            logger.info(skip_reason)
+            return FunctionalTestStepOutput(
+                tool_output=None,
+                exception=None,
+                skipped=True,
+                skip_reason=skip_reason,
+            )
+
     start_sampling_requests = request_counters["sampling"]
     start_elicitation_requests = request_counters["elicitation"]
     start_list_roots_requests = request_counters["list_roots"]
     start_logging_requests = request_counters["logging"]
     exception = None
     fetched_resources: list[FetchedResource] = []
+    output_schema_validation: OutputSchemaValidationResult | None = None
     try:
         logger.debug(f"Calling tool '{step.tool_name}'")
         result = await session.call_tool(step.tool_name, step.tool_arguments)
@@ -81,6 +98,8 @@ async def execute_functional_test_step(
         exception = str(e)
 
     if result is not None:
+        if tool is not None:
+            output_schema_validation = validate_tool_output_schema(tool, result)
         fetched_resources = await fetch_call_tool_resources(session, result)
 
     logger.debug(f"Tool output: {result}")
@@ -88,6 +107,7 @@ async def execute_functional_test_step(
         tool_output=result,
         exception=exception,
         fetched_resources=fetched_resources,
+        output_schema_validation=output_schema_validation,
         sampling_requests=request_counters["sampling"] - start_sampling_requests,
         elicitation_requests=request_counters["elicitation"]
         - start_elicitation_requests,
@@ -100,23 +120,12 @@ async def execute_functional_test(
     session: MCPClient,
     test: FunctionalTest,
     request_counters: dict[str, int],
+    *,
+    tools: Sequence[Tool] | None = None,
+    read_only: bool = False,
+    allow_destructive: bool = False,
 ) -> tuple[FunctionalTestOutput, list[FunctionalTestStepOutput]]:
-    """Execute all steps of a functional test.
-
-    Runs through all test steps sequentially, collecting outputs and tracking
-    the total number of requests made during the test execution.
-
-    Args:
-        session: The MCP ClientSession to use for tool calls
-        test: The FunctionalTest containing all test steps to execute
-        request_counters: Dict containing request counters for tracking
-
-    Returns:
-        Tuple of (FunctionalTestOutput with aggregate request counts, list of step outputs)
-
-    Raises:
-        Exception: If any test step fails critically
-    """
+    """Execute all steps of a functional test sequentially."""
     logger.debug(f"Starting test execution with {len(test.steps)} steps")
 
     # Reset counters
@@ -129,11 +138,19 @@ async def execute_functional_test(
         }
     )
 
+    tool_by_name = {t.name: t for t in tools} if tools else {}
     step_outputs = []
     for i, step in enumerate(test.steps, 1):
         logger.info(f"Step {i}/{len(test.steps)}: {step.tool_name}")
         try:
-            output = await execute_functional_test_step(session, step, request_counters)
+            output = await execute_functional_test_step(
+                session,
+                step,
+                request_counters,
+                tool=tool_by_name.get(step.tool_name),
+                read_only=read_only,
+                allow_destructive=allow_destructive,
+            )
             step_outputs.append(output)
         except Exception as e:
             logger.error(f"Step {i}/{len(test.steps)} failed: {e}")

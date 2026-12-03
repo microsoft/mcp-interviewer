@@ -125,8 +125,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--client",
-        default="openai.OpenAI",
-        help="Import path to a callable that returns an OpenAI compatible object. Arguments can be set via the --client-kwargs option.",
+        default="openai.AsyncOpenAI",
+        help="Import path to a callable that returns an OpenAI compatible object (default: openai.AsyncOpenAI). Arguments can be set via the --client-kwargs option.",
     )
     parser.add_argument(
         "--client-kwargs",
@@ -217,6 +217,22 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Enable functional testing of the server",
     )
     parser.add_argument(
+        "--max-test-steps",
+        default=10,
+        type=int,
+        help="Maximum number of adaptive tool-call turns during --test (default: 10)",
+    )
+    parser.add_argument(
+        "--read-only",
+        action="store_true",
+        help="During --test, only execute tools annotated readOnlyHint=true",
+    )
+    parser.add_argument(
+        "--allow-destructive",
+        action="store_true",
+        help="During --test, allow executing tools annotated destructiveHint=true (skipped by default)",
+    )
+    parser.add_argument(
         "--accept-risk",
         action="store_true",
         help="Bypass user confirmation of functional test risk.",
@@ -271,6 +287,10 @@ def cli():
 
     if args.judge_test and not args.test:
         parser.error("--judge-test requires --test")
+    if args.max_test_steps < 1:
+        parser.error("--max-test-steps must be at least 1")
+    if args.read_only and args.allow_destructive:
+        parser.error("--read-only cannot be combined with --allow-destructive")
 
     # Check if model is required but not provided
     requires_llm = args.test or should_judge_tool or should_judge_functional_test
@@ -338,6 +358,9 @@ def cli():
         selected_constraints=args.constraints,
         fail_on_warnings=args.fail_on_warnings,
         out_name=args.out_name,
+        max_test_steps=args.max_test_steps,
+        read_only=args.read_only,
+        allow_destructive=args.allow_destructive,
     )
 
     sys.exit(exit_code)
