@@ -33,7 +33,9 @@ def get_o200k_encoding() -> tiktoken.Encoding:
     return tiktoken.get_encoding("o200k_base")
 
 
-def num_tokens_for_tool(tool: ChatCompletionToolParam, model: str = "gpt-4o") -> int:
+def num_tokens_for_tool(
+    tool: ChatCompletionToolParam, model: str = "gpt-5-mini"
+) -> int:
     """Estimate token count for a single OpenAI-format tool definition."""
     if model in ["gpt-3.5-turbo", "gpt-4"]:
         func_init = 10

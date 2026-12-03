@@ -2,11 +2,11 @@
 
 ## Overview
 
-MCP Interviewer is a CLI tool to evaluate an Model Context Protocol (MCP) servers' readiness for agentic use-cases. It inspects server capabilities and statistics, performs LLM-as-a-judge functional testing of tools, and generates a report.
+MCP Interviewer is a CLI tool to evaluate a Model Context Protocol (MCP) server's readiness for agentic use-cases. It inspects server capabilities, metadata, and context-budget statistics, checks cross-provider compatibility, MCP spec compliance, and static tool-security lint rules, optionally runs adaptive multi-turn functional tests with deterministic `outputSchema` validation and experimental LLM-as-a-judge evaluation, and generates Markdown, JSON, and SARIF 2.1.0 reports.
 
 ## What MCP Interviewer Can Do
 
-MCP Interviewer was developed to help mitigate MCP server compatibility issues with downstream clients by running functional tests and evaluations that identify potential problems prior to integration. The tool addresses critical compatibility challenges including API constraint violations (e.g. tool count limits, naming requirements), tool quality assessment (e.g. schema complexity, description clarity), functional testing with realistic workflows, and error handling verification, serving as a compatibility test suite that helps both server developers validate their implementations and users assess server quality before adoption.
+MCP Interviewer was developed to help mitigate MCP server compatibility issues with downstream clients by running static analysis, functional tests, and evaluations that identify potential problems prior to integration. The tool addresses critical compatibility challenges including provider API constraints (OpenAI, Anthropic Claude, and Google Gemini limits), MCP specification compliance (duplicate tool names, JSON Schema validity, `outputSchema` conformance), upfront context-budget sizing, static tool-poisoning / prompt-injection heuristics, tool quality assessment, adaptive multi-turn functional testing with `ToolAnnotations` safety enforcement, and baseline diffing (`mcp-interviewer diff`).
 
 ## Intended Uses
 
@@ -41,7 +41,7 @@ Follow the instructions in the [README](./README.md).
 
 ## Limitations
 
-MCP Interviewer includes built-in validation constraints specifically designed for OpenAI model compatibility (tool count limits, naming patterns, token length restrictions) alongside general MCP best practices. When evaluating servers for use with other LLM providers, specify that provider's model in the --model parameter to ensure the functional testing and scoring align with that model's capabilities and constraints." 
+MCP Interviewer includes built-in validation constraints for cross-provider model compatibility (OpenAI, Anthropic Claude, and Google Gemini tool limits and naming rules), upfront context budgets, MCP specification compliance, and heuristic static tool-security checks (such as common prompt-injection phrases and invisible Unicode characters). These static checks are heuristic and are not a substitute for a comprehensive security audit. When running functional tests or LLM evaluations for a specific target provider, specify a corresponding model in `--model` to align results with that model's behavior.
 
 MCP Interviewer was developed for research and experimental purposes. Further testing and validation are needed before considering its application in commercial or real-world scenarios. The MCP Python SDK executes arbitrary commands on the host machine, so users should run server commands in isolated containers and use external security tools to validate MCP server safety before running MCP Interviewer. Additionally, MCP Servers may have malicious or misleading tool metadata that may cause inaccurate MCP Interviewer outputs. Users should manually examine MCP Interviewer outputs for signs of malicious manipulation. 
 
@@ -62,29 +62,30 @@ Better performance can be achieved by:
 **Selecting appropriate evaluation modes:**
 
 - By default, no LLM-as-a-judge evaluation is done.
+- When using `--test`, prefer `--read-only` on unfamiliar servers and keep `--allow-destructive` disabled unless testing in a fully isolated environment.
 - Manually validate outputs when using the `--judge*` options (`--judge`, `--judge-tools`, `--judge-test`) for experimental LLM-as-a-judge evaluations.
 
 **Optimizing resource configuration:**
 
 - Set appropriate `--timeout` values for servers with slow startup or response times 
-- Use `--out-dir` to organize evaluation reports by server or version for systematic comparison 
+- Use `--out-dir` and `--out-name` to organize evaluation reports by server or version for systematic comparison 
 - Run evaluations iteratively during development rather than only at the end 
 
 **Choosing effective models:**
 
-- Use capable models like gpt-5 or gpt-4.1 for more accurate LLM-based evaluations 
+- Use capable modern models such as `gpt-5` or `gpt-5-mini` for more accurate LLM-based functional testing and evaluations 
 - Test with the same model family you plan to use in production for the most relevant results 
 
 **Following systematic workflows:**
 
-- Integrate mcp-interviewer into your development process early  
+- Integrate `mcp-interviewer` into CI using `--sarif` and `--fail-on-warnings`  
 - Run evaluations after significant changes to server tools or capabilities 
-- Compare reports across versions to track quality improvements over time 
+- Compare JSON scorecards across versions with `mcp-interviewer diff <baseline.json> <current.json> --fail-on-breaking` to catch breaking schema or safety regressions 
 
 **Interpreting report results:**
 
-- Pay attention to constraint violations in the reports as these indicate compatibility issues
-- Use the JSON output (mcp-interview.json) for programmatic analysis.
+- Pay attention to constraint violations in the reports as these indicate compatibility, spec, context-budget, or security issues
+- Use the JSON output (`mcp-interview.json`) or SARIF output (`mcp-interview.sarif`) for programmatic analysis.
 
 
 We strongly encourage users to use LLMs/MLLMs that support robust Responsible AI mitigations, such as Azure Open AI (AOAI) services. Such services continually update their safety and RAI mitigations with the latest industry standards for responsible use. For more on AOAI’s best practices when employing foundations models for scripts and applications: 

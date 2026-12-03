@@ -3,9 +3,9 @@
 from collections import defaultdict
 
 from mcp.types import TextResourceContents
-from tiktoken import encoding_for_model
 
 from ...models import ServerScoreCard
+from ...statistics.tool import get_o200k_encoding
 from ..base import BaseReport
 
 
@@ -66,7 +66,7 @@ class ToolCallStatisticsReport(BaseReport):
         if functional_test_scorecard is None:
             return
 
-        tokenizer = encoding_for_model("gpt-4o")
+        tokenizer = get_o200k_encoding()
 
         # Never collapse this section - always show the statistics
         self.add_title("Tool Call Statistics", 2)
@@ -152,7 +152,8 @@ class ToolCallStatisticsReport(BaseReport):
         # Output size analysis
         if text_tokens_per_output:
             self.add_stats_table_row(
-                "Tool call output lengths (gpt-4o text tokens)", text_tokens_per_output
+                "Tool call output lengths (o200k_base text tokens)",
+                text_tokens_per_output,
             )
 
         # Content type distribution

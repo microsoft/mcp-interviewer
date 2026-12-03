@@ -25,13 +25,20 @@ uv sync --all-extras --all-groups
 pre-commit install
 ```
 
-Before committing (or if precommit gives you ruff errors), you can format the code and fix any fixable errors (e.g. import sorting) via:
+Before committing (or if pre-commit gives you ruff errors), you can format the code, fix auto-fixable lint issues, and run the full verification suite (format check, lint, pyright, pytest) via:
 
 ```bash
 uv run poe fix
+uv run poe check
 ```
 
 ## Project Structure
+
+- `src/mcp_interviewer/cli.py`, `main.py`, `config.py`, `diff.py`, `summary.py`, `redaction.py`: CLI argument parsing, `mcp.json` loading, baseline diffing, stdout summary, and secret redaction
+- `src/mcp_interviewer/interviewer/`: MCP SDK v2 client connection & OAuth 2.1 (`_interviewer.py`, `oauth.py`), adaptive multi-turn test runner (`test_runner.py`), `ToolAnnotations` safety (`tool_safety.py`), deterministic `outputSchema` validation (`output_validation.py`), and LLM-backed callbacks
+- `src/mcp_interviewer/constraints/`: Pluggable server, tool, and tool-result constraints (`openai.py`, `provider_compatibility.py`, `context_budget.py`, `mcp_spec.py`, `tool_security.py`, `tool_schema_flatness.py`)
+- `src/mcp_interviewer/statistics/`: Tokenization (`o200k_base`) and tool/test-step metrics
+- `src/mcp_interviewer/reports/`: Markdown report sections and SARIF 2.1.0 export (`sarif.py`)
 
 ### Constraints
 
@@ -39,10 +46,11 @@ uv run poe fix
 
 To add new constraint validation rules, create a new class in `src/mcp_interviewer/constraints/`:
 
-1. Inherit from `Constraint` base class
-2. Implement required classmethods: `cli_name()` and `cli_code()`
+1. Inherit from `Constraint` (or `ToolConstraint` / `ToolResultConstraint`)
+2. Implement required classmethods: `cli_name()` and `cli_code()` (and optionally `sources()`)
 3. Implement the `test()` method that yields `ConstraintViolation` instances
-4. Set appropriate severity levels (WARNING or CRITICAL)
+4. Set appropriate severity levels (`Severity.WARNING` or `Severity.CRITICAL`)
+5. Register the class in `ALL_CONSTRAINT_CLASSES` in `src/mcp_interviewer/constraints/__init__.py`
 
 Constraints can be selected via the CLI using either their full name or shorthand code.
 
@@ -69,6 +77,7 @@ To add new report sections, create a new class in `src/mcp_interviewer/reports/`
 1. Inherit from `BaseReport`
 2. Implement required classmethods: `cli_name()` and `cli_code()` 
 3. Use the report building utilities (`add_title()`, `add_text()`, `start_collapsible()`, etc.)
-4. Reports are responsible for formatting and presentation, not data computation
+4. Register the report in `src/mcp_interviewer/reports/__init__.py`
+5. Reports are responsible for formatting and presentation, not data computation
 
 Reports can be included in custom report compositions via the `--reports` CLI flag using either their full name or shorthand code.

@@ -3,10 +3,10 @@ from collections import defaultdict
 from collections.abc import Generator
 
 from mcp.types import TextResourceContents
-from tiktoken import encoding_for_model
 
 from ..models import FunctionalTestStepScoreCard
 from .base import CompositeStatistic, ServerScoreCard, Statistic, StatisticValue
+from .tool import get_o200k_encoding
 
 
 class FunctionalTestStepStatistic(Statistic, ABC):
@@ -37,7 +37,7 @@ class ToolCallOutputTokenCount(FunctionalTestStepStatistic):
                     and content.resource.text
                 ):
                     tool_output_text += content.resource.text
-            tokenizer = encoding_for_model("gpt-4o")
+            tokenizer = get_o200k_encoding()
             token_count = len(tokenizer.encode(tool_output_text))
             yield StatisticValue(self, token_count)
 
