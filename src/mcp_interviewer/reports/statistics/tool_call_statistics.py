@@ -103,7 +103,7 @@ class ToolCallStatisticsReport(BaseReport):
                 calls_with_output += 1
 
                 # Check if it's an error
-                if step.tool_output.isError:
+                if step.tool_output.is_error:
                     calls_with_error += 1
 
                 content_types = defaultdict(int)

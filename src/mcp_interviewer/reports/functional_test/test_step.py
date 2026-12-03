@@ -12,6 +12,7 @@ from ..utils import count_scores, format_resource_contents, format_score
 
 
 class TestStepReport(BaseReport):
+    __test__ = False
     """Report for a single test step."""
 
     @classmethod
@@ -112,7 +113,7 @@ class TestStepReport(BaseReport):
         step_title = f"Step {self.step_index + 1}: {self.step.tool_name}"
         if self.step.exception is not None:
             step_title += " ❌"
-        elif self.step.tool_output is not None and self.step.tool_output.isError:
+        elif self.step.tool_output is not None and self.step.tool_output.is_error:
             step_title += " ⚠️"
         else:
             step_title += " ✅"
@@ -253,7 +254,7 @@ class TestStepReport(BaseReport):
 
     def _add_tool_output(self, tool_output) -> None:
         """Add formatted tool output with truncation."""
-        if tool_output.isError:
+        if tool_output.is_error:
             self.add_text("⚠️ **Error Response**")
         else:
             self.add_text("✅ **No Error**")
@@ -284,19 +285,19 @@ class TestStepReport(BaseReport):
 
                     self.add_code_block(output_str, language)
             elif content.type == "image":
-                text = f"[Image: {content.mimeType}]"
+                text = f"[Image: {content.mime_type}]"
                 if hasattr(content, "data") and content.data:
                     text += f"\n\tSize: {len(content.data)} bytes (base64)"
                 self.add_code_block(text)
             elif content.type == "audio":
-                text = f"[Audio: {content.mimeType}]"
+                text = f"[Audio: {content.mime_type}]"
                 if hasattr(content, "data") and content.data:
                     text += f"\n\tSize: {len(content.data)} bytes (base64)"
                 self.add_code_block(text)
             elif content.type == "resource_link":
                 text = f"[Resource Link: {content.uri}]"
-                if content.mimeType:
-                    text += f"\n\tMIME type: {content.mimeType}"
+                if content.mime_type:
+                    text += f"\n\tMIME type: {content.mime_type}"
                 if content.description:
                     text += f"\n\tDescription: {content.description}"
                 self.add_code_block(text)
@@ -304,8 +305,8 @@ class TestStepReport(BaseReport):
                 # EmbeddedResource type
                 resource = content.resource
                 text = f"[Embedded Resource: {resource.uri}]"
-                if resource.mimeType:
-                    text += f"\n\tMIME type: {resource.mimeType}"
+                if resource.mime_type:
+                    text += f"\n\tMIME type: {resource.mime_type}"
 
                 # Handle text vs blob resource contents
                 if hasattr(resource, "text"):

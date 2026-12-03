@@ -59,14 +59,21 @@ class ResourcesReport(BaseReport):
                 self.add_blank_line()
 
             # Resource mime type
-            if resource.mimeType:
-                self.add_text(f"**MIME Type:** {resource.mimeType}")
+            if resource.mime_type:
+                self.add_text(f"**MIME Type:** {resource.mime_type}")
                 self.add_blank_line()
 
             # Annotations if present
-            if hasattr(resource, "annotations") and resource.annotations:
+            if resource.annotations:
                 self.add_text("**Annotations:**")
-                self.add_code_block(json.dumps(resource.annotations, indent=2), "json")
+                annotations_json = (
+                    resource.annotations.model_dump_json(
+                        indent=2, exclude_none=True, by_alias=True
+                    )
+                    if hasattr(resource.annotations, "model_dump_json")
+                    else json.dumps(resource.annotations, indent=2)
+                )
+                self.add_code_block(annotations_json, "json")
                 self.add_blank_line()
 
             # Fetched content if available

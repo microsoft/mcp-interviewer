@@ -38,9 +38,9 @@ def _make_scorecard(
     return ServerScoreCard(
         parameters=params or StdioServerParameters(command="echo", args=[]),
         initialize_result=InitializeResult(
-            protocolVersion="2025-06-18",
+            protocol_version="2025-06-18",
             capabilities=ServerCapabilities(),
-            serverInfo=Implementation(name="test-server", version="1.0.0"),
+            server_info=Implementation(name="test-server", version="1.0.0"),
         ),
         tools=tools or [],
         resources=[],
@@ -57,7 +57,7 @@ def test_main_forwards_fail_on_warnings_and_creates_out_dir(tmp_path: Path):
     nested_tool = Tool(
         name="create-user",
         description="Create user",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "profile": {
@@ -169,11 +169,11 @@ def test_secret_redaction_for_parameters_and_cli_argv(monkeypatch: pytest.Monkey
 def test_openai_tool_name_pattern_allows_hyphens_and_digits():
     constraint = OpenAIToolNamePatternConstraint()
     for valid_name in ("get-weather", "get_weather", "1_fetch", "A-Z_09"):
-        tool = Tool(name=valid_name, inputSchema={"type": "object"})
+        tool = Tool(name=valid_name, input_schema={"type": "object"})
         assert list(constraint.test_tool(tool)) == []
 
     for invalid_name in ("files.read", "my tool", "foo/bar", ""):
-        tool = Tool(name=invalid_name, inputSchema={"type": "object"})
+        tool = Tool(name=invalid_name, input_schema={"type": "object"})
         violations = list(constraint.test_tool(tool))
         assert len(violations) == 1
 

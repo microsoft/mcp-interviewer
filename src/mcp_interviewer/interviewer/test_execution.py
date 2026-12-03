@@ -2,7 +2,7 @@
 
 import logging
 
-from mcp import ClientSession
+from mcp import Client as MCPClient
 from mcp.types import CallToolResult, ResourceLink
 
 from ..models import (
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 async def fetch_call_tool_resources(
-    session: ClientSession,
+    session: MCPClient,
     result: CallToolResult,
 ) -> list[FetchedResource]:
     """Fetch resources linked via ResourceLink blocks in a CallToolResult."""
@@ -35,7 +35,7 @@ async def fetch_call_tool_resources(
 
         try:
             logger.debug(f"Fetching resource link '{uri_str}' from CallToolResult")
-            read_result = await session.read_resource(content.uri)
+            read_result = await session.read_resource(uri_str)
             fetched.append(FetchedResource(uri=uri_str, result=read_result))
         except Exception as e:
             logger.warning(
@@ -47,7 +47,7 @@ async def fetch_call_tool_resources(
 
 
 async def execute_functional_test_step(
-    session: ClientSession,
+    session: MCPClient,
     step: FunctionalTestStep,
     request_counters: dict[str, int],
 ) -> FunctionalTestStepOutput:
@@ -97,7 +97,7 @@ async def execute_functional_test_step(
 
 
 async def execute_functional_test(
-    session: ClientSession,
+    session: MCPClient,
     test: FunctionalTest,
     request_counters: dict[str, int],
 ) -> tuple[FunctionalTestOutput, list[FunctionalTestStepOutput]]:

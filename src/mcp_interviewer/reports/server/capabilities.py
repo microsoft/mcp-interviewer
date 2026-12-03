@@ -29,14 +29,14 @@ class CapabilitiesReport(BaseReport):
         # Never collapse this section - always show the table
         self.add_title("Server Capabilities", 2)
 
-        capabilities = self._scorecard.initialize_result.capabilities
+        capabilities = self._scorecard.capabilities
 
         self.add_table_header(["Feature", "Supported", "Count", "Additional Features"])
 
         # Tools capability
         if capabilities.tools:
             details = []
-            if capabilities.tools.listChanged:
+            if capabilities.tools.list_changed:
                 details.append("listChanged")
             details_str = ", ".join(details) if details else ""
             self.add_table_row(
@@ -50,7 +50,7 @@ class CapabilitiesReport(BaseReport):
             details = []
             if capabilities.resources.subscribe:
                 details.append("subscribe")
-            if capabilities.resources.listChanged:
+            if capabilities.resources.list_changed:
                 details.append("listChanged")
             details_str = ", ".join(details) if details else ""
             self.add_table_row(
@@ -80,7 +80,7 @@ class CapabilitiesReport(BaseReport):
         # Prompts capability
         if capabilities.prompts:
             details = []
-            if capabilities.prompts.listChanged:
+            if capabilities.prompts.list_changed:
                 details.append("listChanged")
             details_str = ", ".join(details) if details else ""
             self.add_table_row(

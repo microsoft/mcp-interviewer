@@ -42,6 +42,9 @@ def _parse_server_params(
     sse_read_timeout: int = 300,
     env_args: list[str] | None = None,
     cwd: str | None = None,
+    oauth: bool = False,
+    oauth_scope: str | None = None,
+    oauth_callback_port: int = 0,
 ) -> ServerParameters:
     """Parse CLI server parameters into stdio, SSE, or streamable HTTP parameters."""
     if server_params_str.startswith(("http://", "https://")):
@@ -62,12 +65,23 @@ def _parse_server_params(
                 headers=parsed_headers if parsed_headers else None,
                 timeout=timeout,
                 sse_read_timeout=sse_read_timeout,
+                oauth=oauth,
+                oauth_scope=oauth_scope,
+                oauth_callback_port=oauth_callback_port,
             )
         return StreamableHttpServerParameters(
             url=server_params_str,
             headers=parsed_headers if parsed_headers else None,
             timeout=timeout,
             sse_read_timeout=sse_read_timeout,
+            oauth=oauth,
+            oauth_scope=oauth_scope,
+            oauth_callback_port=oauth_callback_port,
+        )
+
+    if oauth or oauth_scope is not None or oauth_callback_port != 0:
+        raise ValueError(
+            "--oauth options are only supported for remote HTTP/HTTPS MCP servers."
         )
 
     params_list = shlex.split(server_params_str)
@@ -131,6 +145,22 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--headers", nargs="*", help="Remote MCP connection headers in KEY=VALUE format"
+    )
+    parser.add_argument(
+        "--oauth",
+        action="store_true",
+        help="Authenticate to a remote HTTP/HTTPS MCP server using OAuth 2.1 (PKCE loopback flow)",
+    )
+    parser.add_argument(
+        "--oauth-scope",
+        default=None,
+        help="Optional OAuth scope string to request when using --oauth",
+    )
+    parser.add_argument(
+        "--oauth-callback-port",
+        default=0,
+        type=int,
+        help="Localhost port for OAuth redirect callback (default: 0 for an ephemeral port)",
     )
     parser.add_argument(
         "--env",
@@ -228,6 +258,9 @@ def cli():
             sse_read_timeout=args.sse_read_timeout,
             env_args=args.env,
             cwd=args.cwd,
+            oauth=args.oauth,
+            oauth_scope=args.oauth_scope,
+            oauth_callback_port=args.oauth_callback_port,
         )
     except ValueError as e:
         parser.error(str(e))

@@ -21,12 +21,12 @@ async def generate_prompt_arguments(
         for i, prompt_def in enumerate(prompt_defs, 1)
     )
 
-    server_instructions = server.initialize_result.instructions or "None"
+    server_instructions = server.instructions or "None"
 
     prompt = f"""
 You are generating realistic argument values to test prompts on an MCP (Model Context Protocol) server.
 
-Server Name: {server.initialize_result.serverInfo.name if server.initialize_result.serverInfo else "Unknown"}
+Server Name: {server.server_info.name if server.server_info else "Unknown"}
 Server Instructions: {server_instructions}
 
 Parameterized Prompts ({len(prompt_defs)} total):

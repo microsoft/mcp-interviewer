@@ -12,7 +12,6 @@ from mcp.types import (
     ServerCapabilities,
     TextResourceContents,
 )
-from pydantic import AnyUrl
 
 from mcp_interviewer.interviewer.resource_fetching import (
     expand_uri_template,
@@ -38,9 +37,9 @@ def _make_server(
     return Server(
         parameters=StdioServerParameters(command="echo", args=[]),
         initialize_result=InitializeResult(
-            protocolVersion="2025-06-18",
+            protocol_version="2025-06-18",
             capabilities=ServerCapabilities(),
-            serverInfo=Implementation(name="test-server", version="1.0.0"),
+            server_info=Implementation(name="test-server", version="1.0.0"),
         ),
         tools=[],
         resources=resources or [],
@@ -78,18 +77,18 @@ def test_extract_and_expand_uri_templates():
 
 
 def test_fetch_resources_success_and_error():
-    uri_ok = AnyUrl("file:///readme.md")
-    uri_bad = AnyUrl("file:///secret.md")
+    uri_ok = "file:///readme.md"
+    uri_bad = "file:///secret.md"
     resources = [
-        Resource(name="readme", uri=uri_ok, mimeType="text/markdown"),
-        Resource(name="secret", uri=uri_bad, mimeType="text/plain"),
+        Resource(name="readme", uri=uri_ok, mime_type="text/markdown"),
+        Resource(name="secret", uri=uri_bad, mime_type="text/plain"),
     ]
     session = AsyncMock()
     session.read_resource.side_effect = [
         ReadResourceResult(
             contents=[
                 TextResourceContents(
-                    uri=uri_ok, mimeType="text/markdown", text="# Welcome"
+                    uri=uri_ok, mime_type="text/markdown", text="# Welcome"
                 )
             ]
         ),
@@ -99,7 +98,7 @@ def test_fetch_resources_success_and_error():
     fetched = asyncio.run(fetch_resources(session, resources))
 
     assert len(fetched) == 2
-    assert fetched[0].uri == str(uri_ok)
+    assert fetched[0].uri == uri_ok
     assert fetched[0].result is not None
     assert fetched[1].exception == "Permission denied"
 
@@ -118,11 +117,11 @@ def test_fetch_resources_success_and_error():
 
 def test_fetch_resource_templates_uses_llm_for_parameterized_only():
     static_tpl = ResourceTemplate(
-        name="health", uriTemplate="status://health", description="Static template"
+        name="health", uri_template="status://health", description="Static template"
     )
     param_tpl = ResourceTemplate(
         name="user_doc",
-        uriTemplate="users://{user_id}/profile",
+        uri_template="users://{user_id}/profile",
         description="User profile",
     )
     server = _make_server(resource_templates=[static_tpl, param_tpl])
@@ -130,12 +129,12 @@ def test_fetch_resource_templates_uses_llm_for_parameterized_only():
     session = AsyncMock()
     session.read_resource.side_effect = [
         ReadResourceResult(
-            contents=[TextResourceContents(uri=AnyUrl("status://health"), text="ok")]
+            contents=[TextResourceContents(uri="status://health", text="ok")]
         ),
         ReadResourceResult(
             contents=[
                 TextResourceContents(
-                    uri=AnyUrl("users://alice/profile"), text='{"name": "Alice"}'
+                    uri="users://alice/profile", text='{"name": "Alice"}'
                 )
             ]
         ),
@@ -182,7 +181,7 @@ def test_fetch_resource_templates_uses_llm_for_parameterized_only():
 
 
 def test_fetch_resource_templates_handles_generation_failure():
-    param_tpl = ResourceTemplate(name="doc", uriTemplate="docs://{slug}")
+    param_tpl = ResourceTemplate(name="doc", uri_template="docs://{slug}")
     server = _make_server(resource_templates=[param_tpl])
     session = AsyncMock()
 

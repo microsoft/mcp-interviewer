@@ -107,7 +107,7 @@ class ToolInputSchemaTokenCount(ToolStatistic):
             function=FunctionDefinition(
                 name=tool.name,
                 description=tool.description or "",
-                parameters=tool.inputSchema,
+                parameters=tool.input_schema,
             ),
         )
         token_count = num_tokens_for_tool(oai_tool, "gpt-4o")
@@ -116,20 +116,20 @@ class ToolInputSchemaTokenCount(ToolStatistic):
 
 class ToolInputSchemaTotalParametersCount(ToolStatistic):
     def compute_tool(self, tool: Tool) -> Generator[StatisticValue, None, None]:
-        yield StatisticValue(self, len(tool.inputSchema.get("properties", {})))
+        yield StatisticValue(self, len(tool.input_schema.get("properties", {})))
 
 
 class ToolInputSchemaRequiredParametersCount(ToolStatistic):
     def compute_tool(self, tool: Tool) -> Generator[StatisticValue, None, None]:
-        yield StatisticValue(self, len(tool.inputSchema.get("required", [])))
+        yield StatisticValue(self, len(tool.input_schema.get("required", [])))
 
 
 class ToolInputSchemaOptionalParametersCount(ToolStatistic):
     def compute_tool(self, tool: Tool) -> Generator[StatisticValue, None, None]:
         yield StatisticValue(
             self,
-            len(tool.inputSchema.get("properties", {}))
-            - len(tool.inputSchema.get("required", [])),
+            len(tool.input_schema.get("properties", {}))
+            - len(tool.input_schema.get("required", [])),
         )
 
 
@@ -146,7 +146,7 @@ class ToolInputSchemaMaxDepthCount(ToolStatistic):
             return max_depth
 
         yield StatisticValue(
-            self, get_max_depth(tool.inputSchema.get("properties", {}))
+            self, get_max_depth(tool.input_schema.get("properties", {}))
         )
 
 

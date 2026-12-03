@@ -2,7 +2,7 @@
 
 import logging
 
-from mcp import ClientSession
+from mcp import Client as MCPClient
 
 from .. import prompts
 from ..models import Client, FetchedPrompt, Server
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 async def fetch_prompts(
     client: Client | None,
     model: str | None,
-    session: ClientSession,
+    session: MCPClient,
     server: Server,
 ) -> list[FetchedPrompt]:
     """Generate arguments for parameterized prompts and fetch all server prompts."""

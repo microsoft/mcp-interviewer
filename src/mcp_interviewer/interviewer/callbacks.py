@@ -1,9 +1,6 @@
 """MCP session callback functions."""
 
-from typing import Any
-
-from mcp.client.session import ClientSession
-from mcp.shared.context import RequestContext
+from mcp.client.session import ClientRequestContext
 from mcp.types import (
     CreateMessageRequestParams,
     CreateMessageResult,
@@ -29,7 +26,7 @@ def create_request_counters() -> dict[str, int]:
 
 async def sampling_callback(
     request_counters: dict[str, int],
-    context: RequestContext[ClientSession, Any],
+    context: ClientRequestContext,
     params: CreateMessageRequestParams,
 ) -> CreateMessageResult:
     """Callback for handling sampling requests from the server.
@@ -54,7 +51,7 @@ async def sampling_callback(
 
 async def elicitation_callback(
     request_counters: dict[str, int],
-    context: RequestContext[ClientSession, Any],
+    context: ClientRequestContext,
     params: ElicitRequestParams,
 ) -> ElicitResult:
     """Callback for handling elicitation requests from the server.
@@ -75,7 +72,7 @@ async def elicitation_callback(
 
 async def list_roots_callback(
     request_counters: dict[str, int],
-    context: RequestContext[ClientSession, Any],
+    context: ClientRequestContext,
 ) -> ListRootsResult:
     """Callback for handling list roots requests from the server.
 

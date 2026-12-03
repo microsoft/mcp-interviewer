@@ -1,9 +1,8 @@
 """Server inspection functionality."""
 
-import asyncio
 import logging
 
-from mcp import ClientSession
+from mcp import Client as MCPClient
 
 from ..models import Server, ServerParameters
 from ..redaction import redact_server_parameters
@@ -11,16 +10,15 @@ from ..redaction import redact_server_parameters
 logger = logging.getLogger(__name__)
 
 
-async def inspect_server(server: ServerParameters, session: ClientSession) -> Server:
-    """Inspect an MCP server to discover its capabilities and features.
+async def inspect_server(server: ServerParameters, client: MCPClient) -> Server:
+    """Inspect a connected MCP server to discover its capabilities and features.
 
-    Initializes the server connection and retrieves all available tools,
-    resources, resource templates, and prompts based on the server's
-    advertised capabilities.
+    Supports both modern stateless 2026-07-28 servers (via ``server/discover``)
+    and legacy 2025-era servers (via ``initialize``).
 
     Args:
-        server: ServerParameters for launching the server
-        session: The MCP ClientSession to use for inspection
+        server: ServerParameters for launching or connecting to the server
+        client: An already-entered MCP Client instance
 
     Returns:
         Server object containing all discovered features and capabilities
@@ -34,28 +32,32 @@ async def inspect_server(server: ServerParameters, session: ClientSession) -> Se
         logger.info(f"Starting server inspection for: {safe_server.url}")
     logger.debug(f"Server parameters: {safe_server}")
 
-    logger.info("Initializing client session...")
-    initialize_result = await session.initialize()
-    await asyncio.sleep(0.2)
-    logger.info("Client session initialized successfully")
-    logger.debug(f"Server capabilities: {initialize_result.capabilities}")
+    protocol_version = client.protocol_version
+    capabilities = client.server_capabilities
+    server_info = client.server_info
+    instructions = client.instructions
+    initialize_result = client.session.initialize_result
+
+    logger.info(f"Connected with protocol version: {protocol_version}")
+    logger.debug(f"Server capabilities: {capabilities}")
+
     tools = []
     resources = []
     resource_templates = []
     prompts = []
 
-    if initialize_result.capabilities.tools is not None:
+    if capabilities.tools is not None:
         logger.info("Server supports tools capability - fetching tools")
         try:
-            result = await session.list_tools()
+            result = await client.list_tools()
             logger.debug(f"Initial tools batch: {len(result.tools)} tools")
 
-            while result.nextCursor:
+            while result.next_cursor:
                 tools.extend(result.tools)
                 logger.debug(
-                    f"Fetching next batch of tools with cursor: {result.nextCursor}"
+                    f"Fetching next batch of tools with cursor: {result.next_cursor}"
                 )
-                result = await session.list_tools(result.nextCursor)
+                result = await client.list_tools(cursor=result.next_cursor)
                 logger.debug(f"Retrieved {len(result.tools)} more tools")
 
             tools.extend(result.tools)
@@ -67,80 +69,74 @@ async def inspect_server(server: ServerParameters, session: ClientSession) -> Se
     else:
         logger.info("Server does not support tools capability")
 
-    if initialize_result.capabilities.resources is not None:
+    if capabilities.resources is not None:
         logger.info("Server supports resources capability - fetching resources")
         try:
-            result = await session.list_resources()
+            result = await client.list_resources()
             logger.debug(f"Initial resources batch: {len(result.resources)} resources")
 
-            while result.nextCursor:
+            while result.next_cursor:
                 resources.extend(result.resources)
                 logger.debug(
-                    f"Fetching next batch of resources with cursor: {result.nextCursor}"
+                    f"Fetching next batch of resources with cursor: {result.next_cursor}"
                 )
-                result = await session.list_resources(result.nextCursor)
+                result = await client.list_resources(cursor=result.next_cursor)
                 logger.debug(f"Retrieved {len(result.resources)} more resources")
 
             resources.extend(result.resources)
             logger.info(f"Successfully fetched {len(resources)} total resources")
             for resource in resources:
-                logger.debug(
-                    f"Resource found: {resource.name if hasattr(resource, 'name') else resource}"
-                )
+                logger.debug(f"Resource found: {resource.name}")
         except Exception as e:
             logger.warning(f"Failed to list resources: {e}", exc_info=True)
 
         logger.info("Fetching resource templates")
 
         try:
-            result = await session.list_resource_templates()
+            result = await client.list_resource_templates()
             logger.debug(
-                f"Initial resource templates batch: {len(result.resourceTemplates)} templates"
+                f"Initial resource templates batch: {len(result.resource_templates)} templates"
             )
 
-            while result.nextCursor:
-                resource_templates.extend(result.resourceTemplates)
+            while result.next_cursor:
+                resource_templates.extend(result.resource_templates)
                 logger.debug(
-                    f"Fetching next batch of resource templates with cursor: {result.nextCursor}"
+                    f"Fetching next batch of resource templates with cursor: {result.next_cursor}"
                 )
-                result = await session.list_resource_templates(result.nextCursor)
+                result = await client.list_resource_templates(cursor=result.next_cursor)
                 logger.debug(
-                    f"Retrieved {len(result.resourceTemplates)} more templates"
+                    f"Retrieved {len(result.resource_templates)} more templates"
                 )
 
-            resource_templates.extend(result.resourceTemplates)
+            resource_templates.extend(result.resource_templates)
             logger.info(
                 f"Successfully fetched {len(resource_templates)} total resource templates"
             )
             for template in resource_templates:
-                logger.debug(
-                    f"Resource template found: {template.name if hasattr(template, 'name') else template}"
-                )
+                logger.debug(f"Resource template found: {template.name}")
         except Exception as e:
             logger.warning(f"Failed to list resource templates: {e}", exc_info=True)
     else:
         logger.info("Server does not support resources capability")
 
-    if initialize_result.capabilities.prompts is not None:
+    if capabilities.prompts is not None:
         logger.info("Server supports prompts capability - fetching prompts")
         try:
-            result = await session.list_prompts()
+            result = await client.list_prompts()
             logger.debug(f"Initial prompts batch: {len(result.prompts)} prompts")
 
-            while result.nextCursor:
+            while result.next_cursor:
                 prompts.extend(result.prompts)
                 logger.debug(
-                    f"Fetching next batch of prompts with cursor: {result.nextCursor}"
+                    f"Fetching next batch of prompts with cursor: {result.next_cursor}"
                 )
-                result = await session.list_prompts(result.nextCursor)
+                result = await client.list_prompts(cursor=result.next_cursor)
                 logger.debug(f"Retrieved {len(result.prompts)} more prompts")
 
             prompts.extend(result.prompts)
             logger.info(f"Successfully fetched {len(prompts)} total prompts")
             for prompt in prompts:
-                logger.debug(
-                    f"Prompt found: {prompt.name if hasattr(prompt, 'name') else prompt}"
-                )
+                logger.debug(f"Prompt found: {prompt.name}")
         except Exception as e:
             logger.warning(f"Failed to list prompts: {e}", exc_info=True)
     else:
@@ -154,6 +150,10 @@ async def inspect_server(server: ServerParameters, session: ClientSession) -> Se
 
     server_obj = Server(
         parameters=safe_server,
+        protocol_version=protocol_version,
+        capabilities=capabilities,
+        server_info=server_info,
+        instructions=instructions,
         initialize_result=initialize_result,
         tools=tools,
         resources=resources,

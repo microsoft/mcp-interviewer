@@ -259,7 +259,7 @@ def _check_tool_schemas(
     warnings: list[str] = []
 
     for tool in tools:
-        schema = tool.inputSchema
+        schema = tool.input_schema
         if not isinstance(schema, dict) or schema.get("type") != "object":
             failures.append(
                 f'`{tool.name}`: top-level `inputSchema` must have `"type": "object"`.'
