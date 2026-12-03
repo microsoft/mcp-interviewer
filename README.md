@@ -33,41 +33,44 @@ A Python CLI tool that helps you catch MCP server issues before your agents do.
 
 ### 🔎 Constraint checking
 
-The MCP Interviewer helps avoid violating providers' hard constraints and warns you when you're not following recommended guidance.
-
-For example, OpenAI does not allow more than 128 tools in a single chat completion request, and recommends at most 20 tools.
+The MCP Interviewer helps catch MCP specification issues, tool-poisoning / prompt-injection patterns, context-budget bloat, and cross-provider compatibility limits before your agents do.
 
 <details>
 
 <summary>View all supported constraints</summary>
 
-Use `--constraints [CODE ...]` to customize output.
+Use `--constraints [CODE ...]` to customize output (all enabled by default).
 
-| Constraint Code | Description |
-|------------|-------------|
-| `OTC` | OpenAI tool count limit (≤128 tools) |
-| `ONL` | OpenAI name length (≤64 chars) |
-| `ONP` | OpenAI name pattern (a-zA-Z0-9_-) |
-| `OTL` | OpenAI token length limit |
-| `OA` | All OpenAI constraints |
-| `TSF` | Tool input schema flatness (no nested objects/arrays) |
+| Constraint Code | CLI Name | Description |
+|------------|----------|-------------|
+| `OTC` | `openai-tool-count` | OpenAI tool count limit (≤128 tools; warns >20) |
+| `ONL` | `openai-name-length` | OpenAI tool name length (≤64 chars) |
+| `ONP` | `openai-name-pattern` | OpenAI tool name pattern (`a-zA-Z0-9_-`) |
+| `OTL` | `openai-tool-result-token-length` | Tool result token length against modern OpenAI context windows (`o200k_base`) |
+| `OA` | `openai` | All OpenAI constraints |
+| `AN` | `anthropic` | Anthropic Claude tool count, name pattern, and length compatibility |
+| `GM` | `gemini` | Google Gemini tool count, name pattern, and length compatibility |
+| `CB` | `context-budget` | Upfront server tool-definition token budget (`o200k_base`; warns >10k, critical >50k) |
+| `MS` | `mcp-spec` | MCP spec checks: duplicate tool names, JSON Schema validity, missing descriptions, deterministic `outputSchema` validation |
+| `SEC` | `tool-security` | Static security lint: prompt-injection/tool-poisoning patterns, invisible Unicode smuggling, unannotated destructive-sounding tools, contradictory annotations |
+| `TSF` | `tool-schema-flatness` | Tool input schema flatness (warns on deeply nested objects/arrays) |
 
 </details>
 
 ### 🛠️ Functional testing
 
-MCP servers are intended to be used by LLM agents, so the interviewer can optionally test them with an LLM agent. When enabled with the `--test` flag, the interviewer uses your specified LLM to generate a test plan based on the MCP server's capabilities and then executes that plan (e.g. by calling tools), collecting statistics about observed tool behavior.
+MCP servers are intended to be used by LLM agents, so the interviewer can optionally test them with an adaptive multi-turn LLM runner. When enabled with `--test`, the interviewer observes each tool result before deciding the next tool call (bounded by `--max-test-steps`, default `10`), deterministically validates `structuredContent` against any declared `outputSchema`, and respects MCP `ToolAnnotations` safety hints (skipping `destructiveHint=true` tools unless `--allow-destructive` is set, or restricting strictly to `readOnlyHint=true` tools with `--read-only`).
 
 ### 🤖 LLM evaluation
 
 ***Note: this is an experimental feature. All LLM generated evaluations should be manually inspected for errors.***
 
-The interviewer can also use your specified LLM to provide structured and natural language evaluations of the server's features.
+The interviewer can also use your specified LLM (with native OpenAI Structured Outputs when supported and automatic JSON fallback) to provide structured and natural language evaluations of the server's tools and functional test runs.
 
 
-### 📋 Report generation
+### 📋 Report generation & CI integrations
 
-The interviewer generates a Markdown report (and accompanying `.json` file with raw data) summarizing the interview results.
+The interviewer generates a Markdown report (`<out_name>.md`), raw redacted JSON scorecard (`<out_name>.json`), an optional SARIF 2.1.0 report (`--sarif` -> `<out_name>.sarif` for GitHub Code Scanning), and prints a concise terminal summary. You can also compare two JSON scorecards for breaking changes using `mcp-interviewer diff`.
 
 <details>
 <summary>View all supported reports</summary>
@@ -156,14 +159,18 @@ Which will generate a report like [this](./mcp-interview.md).
 
 **Key Flags:**
 
-- `--constraints [CODE ...]`: Customize which constraints to check
+- `--config PATH` / `--server NAME`: Load a server directly from a VS Code (`.vscode/mcp.json` `servers`) or Claude Desktop / Cursor (`mcpServers`) config file (expands `${env:VAR}` placeholders)
+- `--oauth`, `--oauth-scope SCOPE`, `--oauth-callback-port PORT`: Authenticate to remote HTTP/HTTPS MCP servers using OAuth 2.1 (PKCE localhost callback)
+- `--constraints [CODE ...]`: Customize which constraints to check (`OTC`, `ONL`, `ONP`, `OTL`, `OA`, `AN`, `GM`, `CB`, `MS`, `SEC`, `TSF`)
 - `--reports [CODE ...]`: Customize which report sections to include
-- `--out-dir / -o DIR`, `--out-name NAME`: Control output directory (auto-created) and base report filename
+- `--out-dir / -o DIR`, `--out-name NAME`, `--sarif`: Control output directory (auto-created), base filename, and optional SARIF 2.1.0 output
 - `--env [KEY=VALUE | KEY ...]`, `--cwd DIR`: Pass environment variables (or inherit by name) and working directory to stdio servers
-- `--test`: Enable functional testing. 🚨 ***This option causes mcp-interviewer to invoke the server's tools. Be careful to limit the server's access to your host system, sensitive data, etc before using these options.***
+- `--test`: Enable adaptive multi-turn functional testing. 🚨 ***This option causes mcp-interviewer to invoke the server's tools. Be careful to limit the server's access to your host system, sensitive data, etc before using these options.***
+- `--max-test-steps N`, `--read-only`, `--allow-destructive`: Control test-step budget and MCP `ToolAnnotations` safety enforcement during `--test`
 - `--judge-tools`: Enable experimental LLM evaluation of tools
 - `--judge-test`: Enable experimental LLM evaluation of functional tests (requires `--test`)
 - `--judge`: Enable all LLM evaluation (equivalent to `--judge-tools --judge-test`)
+- `--fail-on-warnings`: Return non-zero exit code on `WARNING` violations (in addition to `CRITICAL`)
 
 ```bash
 # Docker command to run uvx inside a container
@@ -172,40 +179,35 @@ UVX_CONTAINER="docker run -i --rm ghcr.io/astral-sh/uv:python3.12-alpine uvx"
 # Basic constraint checking, server inspection, and report generation (no --model needed)
 mcp-interviewer "$UVX_CONTAINER mcp-server-fetch"
 
-# Add functional testing with --test (requires --model)
-mcp-interviewer --model gpt-4.1 --test "$UVX_CONTAINER mcp-server-fetch"
+# Interview a server defined in VS Code or Claude Desktop mcp.json
+mcp-interviewer --config .vscode/mcp.json --server my-server
 
-# Add LLM tool evaluation with --judge-tools (requires --model)
-mcp-interviewer --model gpt-4.1 --judge-tools "$UVX_CONTAINER mcp-server-fetch"
-
-# Add LLM test evaluation with --judge-test (requires --model and --test)
-mcp-interviewer --model gpt-4.1 --test --judge-test "$UVX_CONTAINER mcp-server-fetch"
+# Add safe read-only functional testing with --test (requires --model)
+mcp-interviewer --model gpt-4.1 --test --read-only --max-test-steps 8 "$UVX_CONTAINER mcp-server-fetch"
 
 # Add all LLM evaluation with --judge (requires --model and --test)
 mcp-interviewer --model gpt-4.1 --test --judge "$UVX_CONTAINER mcp-server-fetch"
 
-# Customize report sections with --reports
-mcp-interviewer --model gpt-4.1 --test --reports SI TS FT CV "$UVX_CONTAINER mcp-server-fetch"
+# Customize report sections and constraints, and emit SARIF 2.1.0 for CI / Code Scanning
+mcp-interviewer --reports SI CAP TS CV --constraints MS SEC CB --sarif --fail-on-warnings "$UVX_CONTAINER mcp-server-fetch"
 
-# Customize constraint checking with --constraints
-mcp-interviewer --constraints OTC ONL "$UVX_CONTAINER mcp-server-fetch"
+# Test remote Streamable HTTP or SSE servers (including OAuth 2.1)
+mcp-interviewer --oauth "https://my-mcp-server.com/mcp"
+mcp-interviewer --remote-connection-type sse "https://my-mcp-server.com/sse"
 
-# Fail on constraint warnings for CI/CD pipelines
-mcp-interviewer --fail-on-warnings "$UVX_CONTAINER mcp-server-fetch"
-
-# Test remote servers
-mcp-interviewer "https://my-mcp-server.com/sse"
+# Diff two interview JSON scorecards in CI and fail on breaking schema/annotation regressions
+mcp-interviewer diff baseline.json mcp-interview.json --fail-on-breaking
 ```
 
 ### Bring Your Own Models
 
-MCP Interviewer can use any Python object that mimics the chat completions API of the OpenAI Python SDK's `OpenAI` client.
+MCP Interviewer defaults to `openai.AsyncOpenAI` and accepts any sync or async Python object that follows the OpenAI Chat Completions API (including reasoning models such as `o3`, `o4-mini`, and `gpt-5`).
 
 The CLI provides two ways of customizing your model client:
 
-1. `openai.OpenAI` keyword arguments
+1. `openai.AsyncOpenAI` keyword arguments
 
-    You can provide keyword arguments to the OpenAI client constructor via the "--client-kwargs" CLI option. For example, to connect to gpt-oss:20b running locally via Ollama for LLM features:
+    You can provide keyword arguments to the OpenAI client constructor via the `--client-kwargs` CLI option. For example, to connect to a local Ollama endpoint for LLM features:
 
     ```bash
     mcp-interviewer \
@@ -217,21 +219,21 @@ The CLI provides two ways of customizing your model client:
       "docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything"
     ```
 
-1. Import custom `openai.OpenAI`-compatible type
+2. Import a custom OpenAI-compatible callable
 
-    Define a parameterless callable the returns an OpenAI compatible type, then specify it's import path via the "--client" option:
+    Define a parameterless callable that returns an `AsyncOpenAI` (or sync `OpenAI`)-compatible client, then specify its import path via `--client`:
     ```python
     # my_client.py
-    from openai import AzureOpenAI
+    from openai import AsyncAzureOpenAI
 
     def azure_client():
-      return AzureOpenAI(azure_endpoint=..., azure_ad_token_provider=...)
+        return AsyncAzureOpenAI(azure_endpoint=..., azure_ad_token_provider=...)
     ```
 
     ```bash
     mcp-interviewer \
       --client "my_client.azure_client" \
-      --model "gpt-4.1_2024-11-20" \
+      --model "gpt-4.1" \
       --test \
       "docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything"
     ```
@@ -257,17 +259,17 @@ interview = await interviewer.interview_server(params)
 **With LLM features (functional testing and evaluation):**
 
 ```python
-from openai import OpenAI
+from openai import AsyncOpenAI
 from mcp_interviewer import MCPInterviewer, StdioServerParameters
 
-# Any object following the OpenAI chat completions API will work
-client = OpenAI()
+# Any sync or async OpenAI Chat Completions client works
+client = AsyncOpenAI()
 params = StdioServerParameters(
     command="docker",
     args=["run", "-i", "--rm", "node:lts", "npx", "-y", "@modelcontextprotocol/server-everything"]
 )
 
-interviewer = MCPInterviewer(client, "gpt-4.1", should_run_functional_test=True)
+interviewer = MCPInterviewer(client, "gpt-4.1", should_run_functional_test=True, read_only=True)
 interview = await interviewer.interview_server(params)
 ```
 
@@ -282,11 +284,11 @@ params = StdioServerParameters(
 )
 
 # Basic usage - no client or model needed
-exit_code = main(None, None, params)
+exit_code = main(None, None, params, write_sarif=True)
 
 # With LLM features
-from openai import OpenAI
-client = OpenAI()
+from openai import AsyncOpenAI
+client = AsyncOpenAI()
 exit_code = main(client, "gpt-4.1", params, should_run_functional_test=True)
 ```
 

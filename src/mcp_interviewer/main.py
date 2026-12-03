@@ -10,6 +10,8 @@ from .redaction import redact_server_parameters
 from .reports import FullReport, resolve_report_names
 from .reports.base import BaseReportOptions
 from .reports.custom import CustomReport
+from .reports.sarif import serialize_sarif_report
+from .summary import format_terminal_summary
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,7 @@ async def amain(
     max_test_steps: int = 10,
     read_only: bool = False,
     allow_destructive: bool = False,
+    write_sarif: bool = False,
 ) -> int:
     """Asynchronous main function to evaluate an MCP server and generate reports.
 
@@ -142,6 +145,22 @@ async def amain(
     with open(json_path, "w") as fd:
         fd.write(safe_interview.model_dump_json(indent=2))
 
+    output_paths = [md_path, json_path]
+    if write_sarif:
+        sarif_path = out_path / f"{out_name}.sarif"
+        logger.info(f"Saving SARIF 2.1.0 report to {sarif_path}")
+        sarif_content = serialize_sarif_report(
+            safe_interview,
+            violations,
+            constraint_classes=constraint_classes,
+            artifact_uri=json_path.name,
+        )
+        with open(sarif_path, "w") as fd:
+            fd.write(sarif_content)
+        output_paths.append(sarif_path)
+
+    print(format_terminal_summary(safe_interview, violations, output_paths))
+
     return exit_code
 
 
@@ -161,6 +180,7 @@ def main(
     max_test_steps: int = 10,
     read_only: bool = False,
     allow_destructive: bool = False,
+    write_sarif: bool = False,
 ) -> int:
     """Synchronous wrapper for the main evaluation function."""
     return asyncio.run(
@@ -180,5 +200,6 @@ def main(
             max_test_steps=max_test_steps,
             read_only=read_only,
             allow_destructive=allow_destructive,
+            write_sarif=write_sarif,
         )
     )
