@@ -6,12 +6,14 @@ These constraints help ensure MCP servers are compatible with
 OpenAI's API limits and best practices.
 """
 
+import json
 import re
 from collections.abc import Generator
 
-from mcp.types import CallToolResult, Tool
+from mcp.types import CallToolResult, TextResourceContents, Tool
 from pydantic import HttpUrl
 
+from ..statistics.tool import get_o200k_encoding
 from .base import (
     Constraint,
     ConstraintViolation,
@@ -177,35 +179,45 @@ class OpenAIToolResultTokenLengthConstraint(ToolResultConstraint):
     def sources(cls) -> list[SourceUrl]:
         return [HttpUrl("https://platform.openai.com/docs/models/compare")]
 
+    @staticmethod
+    def _serialize_tool_result_text(result: CallToolResult) -> str:
+        """Extract text/structured payload from CallToolResult without inflating binary blobs."""
+        parts: list[str] = []
+        if result.structured_content is not None:
+            parts.append(json.dumps(result.structured_content, separators=(",", ":")))
+        for block in result.content:
+            if block.type == "text" and block.text:
+                parts.append(block.text)
+            elif (
+                block.type == "resource"
+                and isinstance(block.resource, TextResourceContents)
+                and block.resource.text
+            ):
+                parts.append(block.resource.text)
+            elif block.type == "resource_link":
+                parts.append(str(block.uri))
+        return "\n".join(parts)
+
     def test_tool_result(
         self, result: CallToolResult
     ) -> Generator[ConstraintViolation, None, None]:
-        """Test if tool result fits within token limits for OpenAI models.
+        """Test if tool result fits within token limits for modern OpenAI models."""
+        result_str = self._serialize_tool_result_text(result)
+        if not result_str:
+            return
 
-        Args:
-            result: The tool execution result to validate
-
-        Yields:
-            ConstraintViolation: Critical if result exceeds any model's token limit
-        """
-        from tiktoken import encoding_for_model
-
-        # TODO: Correctly stringify CallToolResult
-        result_str = str(result)
+        token_count = len(get_o200k_encoding().encode(result_str))
 
         for model, max_length in [
-            ("gpt-4.1", 1_000_000),
             ("gpt-4o", 128_000),
-            ("o1", 200_000),
-            ("o3", 200_000),
-            ("o4-mini", 200_000),
+            ("o3 / o4-mini", 200_000),
+            ("gpt-5", 400_000),
+            ("gpt-4.1", 1_000_000),
         ]:
-            encoding = encoding_for_model(model)
-            tokens = encoding.encode(result_str)
-            if len(tokens) > max_length:
+            if token_count > max_length:
                 yield ConstraintViolation(
                     self,
-                    f"tool call result exceeds max token length {max_length} for model family {model}",
+                    f"tool call result ({token_count:,} tokens) exceeds max context length {max_length:,} for model family {model}",
                     severity=Severity.CRITICAL,
                 )
 

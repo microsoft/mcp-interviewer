@@ -209,7 +209,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--constraints",
         nargs="+",
-        help="Specify which constraint violations to check (all enabled by default). Can use full names (e.g., openai-tool-count, openai-name-length, tool-schema-flatness) or shorthand codes (e.g., OTC, ONL, ONP, OTL, TSF, OA)",
+        help="Specify which constraint violations to check (all enabled by default). Can use full names (e.g., openai-tool-count, anthropic, gemini, context-budget, mcp-spec, tool-security, tool-schema-flatness) or shorthand codes (e.g., OTC, ONL, ONP, OTL, OA, AN, GM, CB, MS, SEC, TSF)",
     )
     parser.add_argument(
         "--test",

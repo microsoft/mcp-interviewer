@@ -95,12 +95,62 @@ class CapabilitiesReport(BaseReport):
         else:
             self.add_table_row(["Logging", "❌", "", ""])
 
+        # Completions capability
+        if capabilities.completions:
+            self.add_table_row(["Completions", "✅", "", ""])
+        else:
+            self.add_table_row(["Completions", "❌", "", ""])
+
+        # Tasks capability (MCP Tasks extension)
+        if capabilities.tasks:
+            task_details: list[str] = []
+            if capabilities.tasks.list:
+                task_details.append("list")
+            if capabilities.tasks.cancel:
+                task_details.append("cancel")
+            if capabilities.tasks.requests:
+                task_details.append("requests")
+            self.add_table_row(["Tasks", "✅", "", ", ".join(task_details)])
+
+        # MCP Apps detection (ui:// resources, tool._meta.ui, or io.modelcontextprotocol/ui extension)
+        ui_resources = [
+            r for r in self._scorecard.resources if r.uri.startswith("ui://")
+        ]
+        ui_tools = [
+            t
+            for t in self._scorecard.tools
+            if isinstance(t.meta, dict) and "ui" in t.meta
+        ]
+        has_ui_extension = bool(
+            capabilities.extensions
+            and any("ui" in ext_name.lower() for ext_name in capabilities.extensions)
+        )
+        if ui_resources or ui_tools or has_ui_extension:
+            app_details: list[str] = []
+            if ui_resources:
+                app_details.append(f"{len(ui_resources)} ui:// resource(s)")
+            if ui_tools:
+                app_details.append(f"{len(ui_tools)} UI-linked tool(s)")
+            self.add_table_row(
+                ["MCP Apps (UI)", "✅", str(len(ui_resources)), ", ".join(app_details)]
+            )
+
+        # Declared protocol extensions
+        if capabilities.extensions:
+            for ext_name, ext_config in capabilities.extensions.items():
+                details_str = (
+                    ", ".join(str(k) for k in ext_config.keys())
+                    if isinstance(ext_config, dict) and ext_config
+                    else ""
+                )
+                self.add_table_row([f"Extension: {ext_name}", "✅", "", details_str])
+
         # Experimental features
         if capabilities.experimental:
             for feature, additional_features in capabilities.experimental.items():
                 details_str = (
-                    ", ".join(additional_features.values())
-                    if additional_features
+                    ", ".join(str(v) for v in additional_features.values())
+                    if isinstance(additional_features, dict) and additional_features
                     else ""
                 )
                 self.add_table_row([f"{feature} (experimental)", "✅", "", details_str])

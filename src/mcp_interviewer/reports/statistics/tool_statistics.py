@@ -7,6 +7,7 @@ from ...statistics.tool import (
     ToolInputSchemaRequiredParametersCount,
     ToolInputSchemaTokenCount,
     ToolInputSchemaTotalParametersCount,
+    compute_server_context_budget_tokens,
 )
 from ..base import BaseReport
 from ..utils import count_scores
@@ -53,13 +54,28 @@ class ToolStatisticsReport(BaseReport):
                 values = [v.value for v in token_counts]
                 self.add_table_row(
                     [
-                        "Input schema lengths (gpt-4o tokens)",
+                        "Tool definition lengths (o200k_base tokens)",
                         f"{sum(values):,}",
                         f"{sum(values) / len(values):.1f}",
                         f"{min(values):,}",
                         f"{max(values):,}",
                     ]
                 )
+
+            context_tokens = compute_server_context_budget_tokens(
+                self._scorecard.tools, self._scorecard.instructions
+            )
+            pct_128k = (context_tokens / 128_000) * 100
+            pct_200k = (context_tokens / 200_000) * 100
+            self.add_table_row(
+                [
+                    "Upfront context budget (tools + instructions)",
+                    f"{context_tokens:,} ({pct_128k:.1f}% of 128k / {pct_200k:.1f}% of 200k)",
+                    "",
+                    "",
+                    "",
+                ]
+            )
 
             # Total parameters
             if total_params:
@@ -151,7 +167,7 @@ class ToolStatisticsReport(BaseReport):
                 self.add_table_row(
                     [
                         "Tool descriptions passing eval (🤖)",
-                        f"{tools_with_passing_descriptions}/{tools_with_passing_descriptions}",
+                        f"{tools_with_passing_descriptions}/{tools_with_description_scores}",
                         "",
                         "",
                         "",
