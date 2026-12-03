@@ -18,6 +18,14 @@ async def judge_functional_test_output(
     output: FunctionalTestOutput,
     step_scorecards: list[FunctionalTestStepScoreCard],
 ):
+    step_results_json = (
+        "[\n"
+        + ",\n".join(
+            step.model_dump_json(exclude_none=True) for step in step_scorecards
+        )
+        + "\n]"
+    )
+
     prompt = f"""
 You are creating an overall evaluation report for an MCP (Model Context Protocol) server based on the results of an executed evaluation plan. Analyze the evaluation steps and their execution results to provide a comprehensive assessment.
 
@@ -26,6 +34,16 @@ You are creating an overall evaluation report for an MCP (Model Context Protocol
 Evaluation Plan:
 ```json
 {test.model_dump_json()}
+```
+
+Aggregate MCP Requests:
+```json
+{output.model_dump_json()}
+```
+
+Executed Steps and Results:
+```json
+{step_results_json}
 ```
 
 ### Analysis Guidelines:

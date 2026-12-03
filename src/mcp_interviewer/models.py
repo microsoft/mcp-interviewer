@@ -134,14 +134,34 @@ class FetchedPrompt(BaseModel):
     exception: str | None = None
 
 
+class OutputSchemaValidationResult(BaseModel):
+    valid: bool
+    errors: list[str] = Field(default_factory=list)
+    checked_structured_content: bool = False
+
+
 class FunctionalTestStepOutput(BaseModel):
     tool_output: CallToolResult | None
     exception: str | None
     fetched_resources: list[FetchedResource] = Field(default_factory=list)
+    output_schema_validation: OutputSchemaValidationResult | None = None
+    skipped: bool = False
+    skip_reason: str | None = None
     sampling_requests: int = 0
     elicitation_requests: int = 0
     list_roots_requests: int = 0
     logging_requests: int = 0
+
+
+class NextTestStepDecision(BaseModel):
+    """LLM decision for the next step in an adaptive multi-turn functional test."""
+
+    done: bool
+    """True when testing is complete and no further tool calls are needed."""
+    summary: str
+    """Concise summary of the testing strategy or what has been verified so far."""
+    step: FunctionalTestStep | None = None
+    """Next tool call to execute (required when done is False)."""
 
 
 ErrorType = Literal[
