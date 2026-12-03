@@ -39,6 +39,9 @@ class ServerInfoReport(BaseReport):
         if info["version"]:
             self.add_text(f"**Version:** {info['version']}")
             self.add_blank_line()
+        if info["description"]:
+            self.add_text(f"**Description:** {info['description']}")
+            self.add_blank_line()
 
         # Put remaining info in collapsible section
         if self._options.use_collapsible:
@@ -48,6 +51,19 @@ class ServerInfoReport(BaseReport):
 
         self.add_text(f"**Protocol Version:** {info['protocol_version']}")
         self.add_blank_line()
+
+        if info["website_url"]:
+            self.add_text(f"**Website:** {info['website_url']}")
+            self.add_blank_line()
+
+        if info["oauth"]:
+            self.add_text("**Authentication:** OAuth 2.1")
+            self.add_blank_line()
+
+        if info["icons"]:
+            icon_srcs = ", ".join(f"`{icon.src}`" for icon in info["icons"])
+            self.add_text(f"**Icons:** {icon_srcs}")
+            self.add_blank_line()
 
         self.add_text("**Instructions:**")
         self.add_blank_line()

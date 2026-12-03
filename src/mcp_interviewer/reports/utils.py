@@ -128,14 +128,18 @@ def count_scores(obj: Any, path: str = "") -> tuple[int, int]:
     return passes, total
 
 
-def get_server_info(scorecard: ServerScoreCard) -> dict[str, str | None]:
+def get_server_info(scorecard: ServerScoreCard) -> dict[str, Any]:
     """Extract server information from scorecard."""
-    info: dict[str, str | None] = {
+    info: dict[str, Any] = {
         "title": None,
         "name": None,
         "version": None,
+        "description": None,
+        "website_url": None,
+        "icons": [],
         "protocol_version": None,
         "instructions": None,
+        "oauth": False,
     }
 
     if scorecard.server_info:
@@ -143,6 +147,12 @@ def get_server_info(scorecard: ServerScoreCard) -> dict[str, str | None]:
         info["title"] = server_info.title
         info["name"] = server_info.name
         info["version"] = server_info.version
+        info["description"] = server_info.description
+        info["website_url"] = server_info.website_url
+        info["icons"] = list(server_info.icons or [])
+
+    if scorecard.parameters.connection_type != "stdio":
+        info["oauth"] = bool(scorecard.parameters.oauth)
 
     # Fallback title from parameters if not found
     if not info["title"]:

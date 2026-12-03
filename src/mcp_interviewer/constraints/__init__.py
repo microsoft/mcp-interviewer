@@ -6,6 +6,8 @@ various AI providers and best practices.
 """
 
 from .base import CompositeConstraint, Constraint
+from .context_budget import ContextBudgetConstraint
+from .mcp_spec import MCPSpecConstraint
 from .openai import (
     OpenAIConstraints,
     OpenAIToolCountConstraint,
@@ -13,7 +15,12 @@ from .openai import (
     OpenAIToolNamePatternConstraint,
     OpenAIToolResultTokenLengthConstraint,
 )
+from .provider_compatibility import (
+    AnthropicCompatibilityConstraint,
+    GeminiCompatibilityConstraint,
+)
 from .tool_schema_flatness import ToolInputSchemaFlatnessConstraint
+from .tool_security import ToolSecurityConstraint
 
 
 class AllConstraints(CompositeConstraint):
@@ -27,7 +34,12 @@ class AllConstraints(CompositeConstraint):
         """Initialize with all available constraint sets."""
         super().__init__(
             OpenAIConstraints(),
+            AnthropicCompatibilityConstraint(),
+            GeminiCompatibilityConstraint(),
             ToolInputSchemaFlatnessConstraint(),
+            ContextBudgetConstraint(),
+            MCPSpecConstraint(),
+            ToolSecurityConstraint(),
         )
 
 
@@ -42,7 +54,12 @@ OPENAI_CONSTRAINT_CLASSES: list[type[Constraint]] = [
 # All available constraint classes
 ALL_CONSTRAINT_CLASSES: list[type[Constraint]] = [
     *OPENAI_CONSTRAINT_CLASSES,
+    AnthropicCompatibilityConstraint,
+    GeminiCompatibilityConstraint,
     ToolInputSchemaFlatnessConstraint,
+    ContextBudgetConstraint,
+    MCPSpecConstraint,
+    ToolSecurityConstraint,
 ]
 
 # Create mappings for names and codes
