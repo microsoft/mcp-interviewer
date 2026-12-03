@@ -38,11 +38,12 @@ async def amain(
 
     Performs a complete server evaluation and saves the results in multiple formats:
     - Full markdown report (<out_name>.md) or custom report based on options
-    - Raw JSON data (<out_name>.json)
+    - Raw redacted JSON data (<out_name>.json)
+    - Optional SARIF 2.1.0 report (<out_name>.sarif) when write_sarif=True
 
     Args:
-        client: OpenAI client for LLM-based evaluation
-        model: Model name to use for evaluation (e.g., "gpt-4")
+        client: OpenAI-compatible client (sync or async) for LLM-based evaluation
+        model: Model name to use for evaluation (e.g., "gpt-5-mini")
         params: ServerParameters for the MCP server to evaluate
         out_dir: Directory to save output files (default: current directory)
         should_judge_tool: Whether to perform expensive experimental LLM judging of tools (default: False)
@@ -52,7 +53,11 @@ async def amain(
         no_collapse: If True, don't use collapsible sections in the report (default: False)
         selected_constraints: List of constraint names or codes to check (all if None)
         fail_on_warnings: Return a non-zero exit code if any constraint violations with WARNING severity are encountered. (default: False)
-        out_name: Base filename (without extension) for output .md and .json files (default: "mcp-interview")
+        out_name: Base filename (without extension) for output .md, .json, and .sarif files (default: "mcp-interview")
+        max_test_steps: Maximum adaptive tool-call turns during functional testing (default: 10)
+        read_only: Only execute tools annotated readOnlyHint=true during functional testing (default: False)
+        allow_destructive: Allow executing tools annotated destructiveHint=true during functional testing (default: False)
+        write_sarif: Write a SARIF 2.1.0 report alongside Markdown and JSON (default: False)
     """
     exit_code = 0
 

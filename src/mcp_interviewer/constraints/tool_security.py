@@ -105,7 +105,7 @@ class ToolSecurityConstraint(Constraint):
     def sources(cls) -> list[SourceUrl]:
         return [
             HttpUrl(
-                "https://modelcontextprotocol.io/specification/2025-06-18/server/tools#security-considerations"
+                "https://modelcontextprotocol.io/specification/latest/server/tools#security-considerations"
             )
         ]
 

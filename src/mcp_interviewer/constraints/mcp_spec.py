@@ -24,9 +24,7 @@ class MCPSpecConstraint(Constraint):
     @classmethod
     def sources(cls) -> list[SourceUrl]:
         return [
-            HttpUrl(
-                "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
-            )
+            HttpUrl("https://modelcontextprotocol.io/specification/latest/server/tools")
         ]
 
     def test(

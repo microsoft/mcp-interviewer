@@ -209,10 +209,10 @@ class OpenAIToolResultTokenLengthConstraint(ToolResultConstraint):
         token_count = len(get_o200k_encoding().encode(result_str))
 
         for model, max_length in [
-            ("gpt-4o", 128_000),
+            ("128k context models", 128_000),
             ("o3 / o4-mini", 200_000),
             ("gpt-5", 400_000),
-            ("gpt-4.1", 1_000_000),
+            ("1M context models", 1_000_000),
         ]:
             if token_count > max_length:
                 yield ConstraintViolation(

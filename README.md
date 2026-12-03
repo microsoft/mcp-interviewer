@@ -17,7 +17,7 @@ A Python CLI tool that helps you catch MCP server issues before your agents do.
   - [🔎 Constraint checking](#-constraint-checking)
   - [🛠️ Functional testing](#️-functional-testing)
   - [🤖 LLM evaluation](#-llm-evaluation)
-  - [📋 Report generation](#-report-generation)
+  - [📋 Report generation & CI integrations](#-report-generation--ci-integrations)
 - [Quick Start](#quick-start)
 - [Installation](#installation)
 - [Example](#example)
@@ -46,8 +46,8 @@ Use `--constraints [CODE ...]` to customize output (all enabled by default).
 | `OTC` | `openai-tool-count` | OpenAI tool count limit (≤128 tools; warns >20) |
 | `ONL` | `openai-name-length` | OpenAI tool name length (≤64 chars) |
 | `ONP` | `openai-name-pattern` | OpenAI tool name pattern (`a-zA-Z0-9_-`) |
-| `OTL` | `openai-tool-result-token-length` | Tool result token length against modern OpenAI context windows (`o200k_base`) |
-| `OA` | `openai` | All OpenAI constraints |
+| `OTL` | `openai-token-length` | Tool result token length against modern OpenAI context windows (`o200k_base`) |
+| `OA` | `openai-all` | All OpenAI constraints |
 | `AN` | `anthropic` | Anthropic Claude tool count, name pattern, and length compatibility |
 | `GM` | `gemini` | Google Gemini tool count, name pattern, and length compatibility |
 | `CB` | `context-budget` | Upfront server tool-definition token budget (`o200k_base`; warns >10k, critical >50k) |
@@ -100,7 +100,11 @@ Use `--reports [CODE ...]` to customize output.
 ### As a CLI tool
 
 ```bash
+# Via pip
 pip install mcp-interviewer
+
+# Or via uv
+uv tool install mcp-interviewer
 
 # Then,
 mcp-interviewer <your mcp server command>
@@ -148,7 +152,7 @@ To interview the MCP reference server with constraint checking and functional te
 ```bash
 NPX_CONTAINER="docker run -i --rm node:lts npx"
 
-mcp-interviewer --test --model gpt-4.1 "$NPX_CONTAINER -y @modelcontextprotocol/server-everything"
+mcp-interviewer --test --model gpt-5-mini "$NPX_CONTAINER -y @modelcontextprotocol/server-everything"
 ```
 
 Which will generate a report like [this](./mcp-interview.md).
@@ -174,7 +178,7 @@ Which will generate a report like [this](./mcp-interview.md).
 
 ```bash
 # Docker command to run uvx inside a container
-UVX_CONTAINER="docker run -i --rm ghcr.io/astral-sh/uv:python3.12-alpine uvx"
+UVX_CONTAINER="docker run -i --rm ghcr.io/astral-sh/uv:python3.13-alpine uvx"
 
 # Basic constraint checking, server inspection, and report generation (no --model needed)
 mcp-interviewer "$UVX_CONTAINER mcp-server-fetch"
@@ -183,10 +187,10 @@ mcp-interviewer "$UVX_CONTAINER mcp-server-fetch"
 mcp-interviewer --config .vscode/mcp.json --server my-server
 
 # Add safe read-only functional testing with --test (requires --model)
-mcp-interviewer --model gpt-4.1 --test --read-only --max-test-steps 8 "$UVX_CONTAINER mcp-server-fetch"
+mcp-interviewer --model gpt-5-mini --test --read-only --max-test-steps 8 "$UVX_CONTAINER mcp-server-fetch"
 
 # Add all LLM evaluation with --judge (requires --model and --test)
-mcp-interviewer --model gpt-4.1 --test --judge "$UVX_CONTAINER mcp-server-fetch"
+mcp-interviewer --model gpt-5-mini --test --judge "$UVX_CONTAINER mcp-server-fetch"
 
 # Customize report sections and constraints, and emit SARIF 2.1.0 for CI / Code Scanning
 mcp-interviewer --reports SI CAP TS CV --constraints MS SEC CB --sarif --fail-on-warnings "$UVX_CONTAINER mcp-server-fetch"
@@ -233,7 +237,7 @@ The CLI provides two ways of customizing your model client:
     ```bash
     mcp-interviewer \
       --client "my_client.azure_client" \
-      --model "gpt-4.1" \
+      --model "gpt-5-mini" \
       --test \
       "docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything"
     ```
@@ -269,7 +273,7 @@ params = StdioServerParameters(
     args=["run", "-i", "--rm", "node:lts", "npx", "-y", "@modelcontextprotocol/server-everything"]
 )
 
-interviewer = MCPInterviewer(client, "gpt-4.1", should_run_functional_test=True, read_only=True)
+interviewer = MCPInterviewer(client, "gpt-5-mini", should_run_functional_test=True, read_only=True)
 interview = await interviewer.interview_server(params)
 ```
 
@@ -289,7 +293,7 @@ exit_code = main(None, None, params, write_sarif=True)
 # With LLM features
 from openai import AsyncOpenAI
 client = AsyncOpenAI()
-exit_code = main(client, "gpt-4.1", params, should_run_functional_test=True)
+exit_code = main(client, "gpt-5-mini", params, should_run_functional_test=True)
 ```
 
 ## Limitations

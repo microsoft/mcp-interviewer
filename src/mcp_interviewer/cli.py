@@ -433,7 +433,7 @@ def cli():
 
         if "." not in args.client:
             parser.error(
-                f"--client must be a dotted import path (e.g., openai.OpenAI): {args.client}"
+                f"--client must be a dotted import path (e.g., openai.AsyncOpenAI): {args.client}"
             )
         module_name, client_name = args.client.rsplit(".", 1)
         module = importlib.import_module(module_name)

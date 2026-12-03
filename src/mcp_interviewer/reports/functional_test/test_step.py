@@ -4,9 +4,9 @@ import json
 from collections import defaultdict
 
 from mcp.types import TextResourceContents
-from tiktoken import encoding_for_model
 
 from ...models import FunctionalTestStepScoreCard, ServerScoreCard
+from ...statistics.tool import get_o200k_encoding
 from ..base import BaseReport
 from ..utils import count_scores, format_resource_contents, format_score
 
@@ -77,10 +77,10 @@ class TestStepReport(BaseReport):
 
             if tool_output_text:
                 try:
-                    tokenizer = encoding_for_model("gpt-4o")
+                    tokenizer = get_o200k_encoding()
                     token_count = len(tokenizer.encode(tool_output_text))
                     stats["token_count"] = token_count
-                except:
+                except Exception:
                     pass
 
             # Content type distribution
