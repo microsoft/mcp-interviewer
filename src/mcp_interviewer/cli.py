@@ -106,12 +106,77 @@ def _parse_server_params(
     )
 
 
+def _build_diff_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="mcp-interviewer diff",
+        description="Compare two MCP Interviewer JSON scorecards and detect breaking changes.",
+    )
+    parser.add_argument(
+        "baseline",
+        help="Path to the baseline mcp-interview.json file.",
+    )
+    parser.add_argument(
+        "current",
+        help="Path to the current mcp-interview.json file.",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="Print structured diff output as JSON instead of Markdown.",
+    )
+    parser.add_argument(
+        "--fail-on-breaking",
+        action="store_true",
+        help="Exit with code 1 if any breaking tool/schema/annotation changes are detected.",
+    )
+    return parser
+
+
+def _run_diff_cli(argv: list[str]) -> int:
+    parser = _build_diff_parser()
+    args = parser.parse_args(argv)
+
+    from .diff import diff_scorecard_files, format_diff_markdown
+
+    try:
+        diff = diff_scorecard_files(args.baseline, args.current)
+    except ValueError as e:
+        parser.error(str(e))
+
+    if args.as_json:
+        print(diff.model_dump_json(indent=2))
+    else:
+        print(format_diff_markdown(diff), end="")
+
+    if args.fail_on_breaking and diff.has_breaking_changes:
+        return 1
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description=(
+            "Inspect, lint, and functionally test an MCP server. "
+            "Use `mcp-interviewer diff <baseline.json> <current.json>` to compare two JSON scorecards."
+        )
+    )
 
     parser.add_argument(
         "server_params",
-        help="Either the shell command to execute, or the url to connect to.",
+        nargs="?",
+        default=None,
+        help="Either the shell command to execute, or the URL to connect to (omit when using --config).",
+    )
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to an mcp.json file (supports VS Code `servers` and Claude/Cursor `mcpServers` schemas).",
+    )
+    parser.add_argument(
+        "--server",
+        default=None,
+        help="Server name inside --config (optional when the config defines a single server).",
     )
     parser.add_argument(
         "--remote-connection-type",
@@ -242,11 +307,19 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Return non-zero exit code if any constraint violations with WARNING severity are encountered.",
     )
+    parser.add_argument(
+        "--sarif",
+        action="store_true",
+        help="Also write a SARIF 2.1.0 report (<out_name>.sarif) for GitHub Code Scanning / CI integrations.",
+    )
 
     return parser
 
 
 def cli():
+    if len(sys.argv) > 1 and sys.argv[1] == "diff":
+        sys.exit(_run_diff_cli(sys.argv[2:]))
+
     parser = _build_parser()
     args = parser.parse_args()
 
@@ -254,6 +327,7 @@ def cli():
 
     logging.basicConfig(level=getattr(logging, args.log_level))
 
+    from .config import load_server_params_from_config
     from .constraints import get_selected_constraints
     from .reports import resolve_report_names
 
@@ -266,18 +340,43 @@ def cli():
             raise ValueError(
                 "--out-name must be a non-empty filename without path separators."
             )
-        params = _parse_server_params(
-            args.server_params,
-            remote_connection_type=args.remote_connection_type,
-            headers=args.headers,
-            timeout=args.timeout,
-            sse_read_timeout=args.sse_read_timeout,
-            env_args=args.env,
-            cwd=args.cwd,
-            oauth=args.oauth,
-            oauth_scope=args.oauth_scope,
-            oauth_callback_port=args.oauth_callback_port,
-        )
+        if args.config and args.server_params:
+            raise ValueError(
+                "Specify either positional server_params or --config, not both."
+            )
+        if args.server and not args.config:
+            raise ValueError("--server requires --config.")
+        if not args.config and not args.server_params:
+            raise ValueError(
+                "You must provide either a server command/URL or --config <mcp.json>."
+            )
+
+        if args.config:
+            params = load_server_params_from_config(
+                args.config,
+                server_name=args.server,
+                extra_headers=args.headers,
+                extra_env=args.env,
+                cwd_override=args.cwd,
+                timeout=args.timeout,
+                sse_read_timeout=args.sse_read_timeout,
+                oauth=args.oauth,
+                oauth_scope=args.oauth_scope,
+                oauth_callback_port=args.oauth_callback_port,
+            )
+        else:
+            params = _parse_server_params(
+                args.server_params,
+                remote_connection_type=args.remote_connection_type,
+                headers=args.headers,
+                timeout=args.timeout,
+                sse_read_timeout=args.sse_read_timeout,
+                env_args=args.env,
+                cwd=args.cwd,
+                oauth=args.oauth,
+                oauth_scope=args.oauth_scope,
+                oauth_callback_port=args.oauth_callback_port,
+            )
     except ValueError as e:
         parser.error(str(e))
 
@@ -361,6 +460,7 @@ def cli():
         max_test_steps=args.max_test_steps,
         read_only=args.read_only,
         allow_destructive=args.allow_destructive,
+        write_sarif=args.sarif,
     )
 
     sys.exit(exit_code)
