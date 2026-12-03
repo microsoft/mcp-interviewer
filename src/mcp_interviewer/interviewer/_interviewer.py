@@ -83,7 +83,7 @@ class MCPInterviewer:
 
         Args:
             client: OpenAI client (sync or async) for LLM-based evaluation (None if not using LLM features)
-            model: Model name to use for evaluation (e.g., "gpt-5-mini") (None if not using LLM features)
+            model: Model name to use for evaluation (e.g., "gpt-6-luna") (None if not using LLM features)
             should_run_functional_test: Whether to run functional tests (default: False)
             should_judge_tool: Whether to perform expensive experimental LLM judging of tools (default: False)
             should_judge_functional_test: Whether to perform expensive experimental LLM judging of functional tests (default: False)

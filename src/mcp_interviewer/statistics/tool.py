@@ -12,20 +12,16 @@ from .base import CompositeStatistic, ServerScoreCard, Statistic, StatisticValue
 
 logger = logging.getLogger(__name__)
 
-_MODERN_O200K_MODELS = {
-    "gpt-4o",
-    "gpt-4o-mini",
-    "gpt-4.1",
-    "gpt-4.1-mini",
-    "gpt-4.1-nano",
+_MODERN_O200K_PREFIXES = (
+    "gpt-6",
     "gpt-5",
-    "gpt-5-mini",
-    "gpt-5-nano",
+    "gpt-4o",
+    "gpt-4.1",
+    "gpt-oss",
     "o1",
     "o3",
-    "o3-mini",
-    "o4-mini",
-}
+    "o4",
+)
 
 
 def get_o200k_encoding() -> tiktoken.Encoding:
@@ -34,7 +30,7 @@ def get_o200k_encoding() -> tiktoken.Encoding:
 
 
 def num_tokens_for_tool(
-    tool: ChatCompletionToolParam, model: str = "gpt-5-mini"
+    tool: ChatCompletionToolParam, model: str = "gpt-6-luna"
 ) -> int:
     """Estimate token count for a single OpenAI-format tool definition."""
     if model in ["gpt-3.5-turbo", "gpt-4"]:
@@ -46,7 +42,7 @@ def num_tokens_for_tool(
         func_end = 12
         encoding = tiktoken.encoding_for_model(model)
     else:
-        if model not in _MODERN_O200K_MODELS:
+        if not model.startswith(_MODERN_O200K_PREFIXES):
             logger.debug(
                 f"Unrecognized model {model}, defaulting to o200k_base tokenizer settings."
             )

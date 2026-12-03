@@ -66,4 +66,4 @@ test = "pytest"
 check = ["formatcheck", "lint", "typecheck", "test"]
 precommit = ["formatcheck", "lint"]
 fix = ["format", "lintfix"]
-example = "mcp-interviewer --test --model gpt-5-mini 'docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything'"
+example = "mcp-interviewer --test --model gpt-6-luna 'docker run -i --rm node:lts npx -y @modelcontextprotocol/server-everything'"
